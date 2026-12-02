@@ -587,24 +587,26 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .ts-sparkle { fill: #fffbe0; transform-box: fill-box; transform-origin: center; animation: ts-twinkle 2.8s ease-in-out infinite; }
 @keyframes ts-twinkle { 0%, 100% { opacity: 0; transform: scale(.4) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
 
-/* houten palen langs de zijkanten, sluiten aan op die in de afbeelding */
+/* houten palen en paneel: uit de afbeelding zelf gesneden, zodat er geen naad zichtbaar is */
+.title {
+  background: url("./assets/title-panel.webp") center var(--scene-h, 50%) / var(--img-w, 100%) calc(100% - var(--scene-h, 50%)) no-repeat, #172e1e;
+}
 .title::before, .title::after {
   content: "";
   position: absolute;
-  top: 0;
+  top: var(--scene-h, 50%);
   bottom: 0;
-  width: var(--post);
+  width: var(--post-w, 5.8%);
   z-index: 2;
   pointer-events: none;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 5px, rgba(46, 23, 9, .3) 5px 6px, transparent 6px 11px),
-    linear-gradient(90deg, #522c17, #694024 35%, #7d5438 75%, #2e1709);
+  background-repeat: repeat-y;
+  background-size: var(--tile-w, 100%) auto;
 }
-.title::before { left: 0; }
-.title::after { right: 0; transform: scaleX(-1); }
+.title::before { left: 0; background-image: url("./assets/title-post-l.webp"); background-position: right top; }
+.title::after { right: 0; background-image: url("./assets/title-post-r.webp"); background-position: left top; }
 
 .title-body {
-  padding: 6px calc(var(--post) + 14px) calc(12px + env(safe-area-inset-bottom));
+  padding: 6px calc(var(--post-w, 5.8%) + 14px) calc(12px + env(safe-area-inset-bottom));
   justify-content: flex-start;
 }
 .title .sub { margin: 4px 0 18px; font-weight: 800; font-size: 18px; color: #f3e6c4; opacity: 1; text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
@@ -650,7 +652,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   box-shadow: inset 0 2px 0 rgba(255, 190, 170, .45), 0 4px 0 #3e100b, 0 8px 14px rgba(0, 0, 0, .35);
 }
 .title .muted { color: #e8dcc0; opacity: .9; font-size: 15px; margin: 14px 0 0; }
-.title-foot { position: relative; z-index: 3; color: rgba(243, 230, 196, .6); font-family: "Nunito", var(--font); padding-left: calc(var(--post) + 8px); padding-right: calc(var(--post) + 8px); }
+.title-foot { position: relative; z-index: 3; color: rgba(243, 230, 196, .6); font-family: "Nunito", var(--font); padding-left: calc(var(--post-w, 5.8%) + 8px); padding-right: calc(var(--post-w, 5.8%) + 8px); }
 
 @media (max-height: 760px) {
   .title .sub { margin-bottom: 12px; font-size: 16px; }

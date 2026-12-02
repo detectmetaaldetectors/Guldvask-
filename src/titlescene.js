@@ -50,3 +50,20 @@ export function preloadTitleScene() {
   img.src = sceneUrl;
   return img.decode ? img.decode().catch(() => {}) : Promise.resolve();
 }
+
+// Laat de houten palen en het paneel onder de afbeelding precies aansluiten:
+// zelfde breedte, zelfde schaal en dezelfde uitsnede als de afbeelding zelf.
+export function syncTitleFrame(titleEl) {
+  const svg = titleEl?.querySelector('.title-scene svg');
+  if (!svg) return;
+  const { width: w, height: h } = svg.getBoundingClientRect();
+  if (!w || !h) return;
+  const scale = Math.max(w / W, h / H);
+  const imgW = W * scale;
+  const cropX = (imgW - w) / 2;
+  const st = titleEl.style;
+  st.setProperty('--scene-h', `${h}px`);
+  st.setProperty('--img-w', `${imgW}px`);
+  st.setProperty('--tile-w', `${52 * scale}px`);
+  st.setProperty('--post-w', `${Math.max(0, 52 * scale - cropX)}px`);
+}

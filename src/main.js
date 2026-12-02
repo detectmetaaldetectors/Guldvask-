@@ -4,7 +4,7 @@ import './style.css';
 import { FINDS, FIND_ORDER, LOCATIONS, LOCATION_ORDER, PANS, PAN_ORDER, TOOLS, FURNITURE, MORNING_NOTE_COUNT, goldRate, priceOf } from './data.js';
 import { Pan } from './pan.js';
 import { locationScene, villageScene, roomScene, findIcon, nightAmount } from './scenes.js';
-import { titleScene, preloadTitleScene } from './titlescene.js';
+import { titleScene, preloadTitleScene, syncTitleFrame } from './titlescene.js';
 import { startTitleFx } from './titlefx.js';
 import * as audio from './audio.js';
 import { t, LANGS, getLang, setLang, locale, onLangChange, applyDocument, hasSavedLang } from './i18n.js';
@@ -619,6 +619,8 @@ function renderTitle() {
       <p class="muted small">${t('title.tagline')}</p>
     </div>
     <footer class="title-foot">${t('title.foot')}</footer>`;
+  syncTitleFrame(el);
+  window.onresize = () => titleOpen && syncTitleFrame(el);
   stopTitleFx?.();
   const phase = DEMO ? Object.assign(document.createElement('div'), { className: 'ts-demo' }) : null;
   if (phase) el.querySelector('.title-scene').appendChild(phase);

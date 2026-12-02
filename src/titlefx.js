@@ -17,7 +17,7 @@ const STRENGTH = 0.022; // hoeveel de scène verschuift
 // [x, y] in pixels van de afbeelding, grootte, fase, diepte
 const SPARKLES = [
   [428, 336, 18, 0.0, 0.44], [470, 362, 11, 1.9, 0.44], [362, 384, 10, 3.4, 0.44], [410, 398, 8, 4.6, 0.44],
-  [568, 538, 15, 1.0, 0.95], [668, 562, 12, 2.8, 0.95], [612, 548, 8, 4.1, 0.95], [520, 548, 7, 5.3, 0.95],
+  [568, 538, 15, 1.0, FOCUS], [668, 562, 12, 2.8, FOCUS], [612, 548, 8, 4.1, FOCUS], [520, 548, 7, 5.3, FOCUS],
 ];
 // Ramen en deur van het huisje (gloeien 's avonds)
 const WINDOWS = [[616, 112, 13], [707, 168, 14], [616, 180, 12]];
@@ -51,8 +51,6 @@ float noise(vec2 p) {
 }
 float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
 vec2 off(float d) { return uTilt * (d - FOCUS) * STRENGTH; }
-// de houten palen onderaan blijven stil, zodat ze aansluiten op de palen eronder
-float pin(vec2 uv) { return smoothstep(0.78, 0.84, uv.y) * (1.0 - smoothstep(0.055, 0.075, uv.x) * (1.0 - smoothstep(0.925, 0.945, uv.x))); }
 
 float star(vec2 q, float r) {
   q /= r;
@@ -65,9 +63,12 @@ void main() {
   vec2 uv = uView.xy + vP * uView.zw;
 
   // parallax: een paar stappen zodat voorwerpen netjes voor elkaar schuiven
+  // het logo (met bessen en cantharellen) en de onderrand blijven stil staan,
+  // zodat ze precies aansluiten op het paneel en de palen eronder
   vec2 suv = uv;
-  float d = texture2D(uDepth, suv).r;
-  float keep = 1.0 - pin(uv);
+  float d = texture2D(uDepth, uv).r;
+  float fixd = clamp(smoothstep(0.6, 0.65, uv.y) * smoothstep(0.86, 0.93, d) + smoothstep(0.8, 0.83, uv.y), 0.0, 1.0);
+  float keep = 1.0 - fixd;
   for (int i = 0; i < 3; i++) { suv = uv + off(d) * keep; d = texture2D(uDepth, suv).r; }
 
   // water: rimpelt licht
@@ -255,15 +256,12 @@ export function startTitleFx(host, opts = {}) {
     const h = Math.max(1, Math.round(host.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     gl.viewport(0, 0, w, h);
-    // zelfde uitsnede als de afbeelding (onderkant vast), iets ingezoomd voor de parallax-rand
+    // precies dezelfde uitsnede als de afbeelding eronder: midden horizontaal, onderkant vast
     const a = w / h;
     const ia = IMG_W / IMG_H;
-    const zoom = 1.035;
     let sw = 1, sh = 1;
     if (a < ia) sw = a / ia; else sh = ia / a;
-    sw /= zoom; sh /= zoom;
-    // midden horizontaal, onderkant vast (met een randje voor de verschuiving)
-    gl.uniform4f(u.view, (1 - sw) / 2, Math.max(0, 1 - sh - 0.012), sw, sh);
+    gl.uniform4f(u.view, (1 - sw) / 2, 1 - sh, sw, sh);
   };
 
   const frame = (now) => {
