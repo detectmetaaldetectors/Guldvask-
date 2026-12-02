@@ -1,11 +1,10 @@
-import '@fontsource/lilita-one/latin-400.css';
 import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import './style.css';
 import { FINDS, FIND_ORDER, LOCATIONS, LOCATION_ORDER, PANS, PAN_ORDER, TOOLS, FURNITURE, MORNING_NOTE_COUNT, goldRate, priceOf } from './data.js';
 import { Pan } from './pan.js';
 import { locationScene, villageScene, roomScene, findIcon, nightAmount } from './scenes.js';
-import { titleScene, titleSign, fitTitleScene } from './titlescene.js';
+import { titleScene, preloadTitleScene } from './titlescene.js';
 import * as audio from './audio.js';
 import { t, LANGS, getLang, setLang, locale, onLangChange, applyDocument, hasSavedLang } from './i18n.js';
 
@@ -598,23 +597,25 @@ function modal(html, after) {
 
 // ---------- Beginscherm ----------
 let titleOpen = true;
+let sceneReady = false;
+preloadTitleScene().then(() => {
+  sceneReady = true;
+  document.querySelector('#title .title-scene')?.classList.add('ready');
+});
 function renderTitle() {
   const el = $('#title');
   if (!titleOpen) return;
   const returning = state.stats.pans > 0 || state.kr > 0;
   el.innerHTML = `
-    <div class="title-scene">${titleScene()}</div>
+    <div class="title-scene${sceneReady ? ' ready' : ''}">${titleScene()}</div>
     <div class="title-body">
-      <h1 class="title-sign">${titleSign()}</h1>
+      <h1 class="vh">Lilla Guldbäcken</h1>
       <p class="sub">${t('title.sub')}</p>
       ${langPicker('lang-title')}
       <button class="btn primary big" id="b-play">${returning ? t('title.continue') : t('title.play')}</button>
       <p class="muted small">${t('title.tagline')}</p>
     </div>
     <footer class="title-foot">${t('title.foot')}</footer>`;
-  const sceneSvg = el.querySelector('.ts-scene');
-  fitTitleScene(sceneSvg);
-  window.onresize = () => titleOpen && fitTitleScene(sceneSvg);
   bindLangPicker($('#lang-title'));
   $('#b-play').onclick = () => {
     audio.unlock();
