@@ -1,0 +1,8 @@
+# Voor Netlify via Git: bouwt het spel en publiceert de map dist.
+# (Bij slepen-en-neerzetten upload je gewoon de map dist of de zip.)
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"

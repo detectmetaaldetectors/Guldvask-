@@ -1,0 +1,686 @@
+import './style.css';
+import { FINDS, FIND_ORDER, LOCATIONS, LOCATION_ORDER, PANS, PAN_ORDER, TOOLS, FURNITURE, MORNING_NOTE_COUNT, goldRate, priceOf } from './data.js';
+import { Pan } from './pan.js';
+import { locationScene, villageScene, roomScene, findIcon, nightAmount } from './scenes.js';
+import * as audio from './audio.js';
+import { t, LANGS, getLang, setLang, locale, onLangChange, applyDocument, hasSavedLang } from './i18n.js';
+
+const SAVE_KEY = 'lilla-guldbacken-v1';
+
+const fresh = () => ({
+  kr: 0, day: 1, t: 0.03, loc: 'adelfors', unlocked: ['adelfors'], pan: 'tin', pans: ['tin'], tools: [],
+  inv: {}, seen: {}, owned: [], stats: { pans: 0, earned: 0, gold: 0 }, sound: true, vib: true,
+  introDone: false, eveningWarned: false, lateWarned: false, motion: false,
+});
+
+let state = load();
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const s = { ...fresh(), ...JSON.parse(raw) };
+      s.stats = { ...fresh().stats, ...(s.stats || {}) };
+      if (!LOCATIONS[s.loc]) s.loc = 'adelfors';
+      if (!PANS[s.pan]) s.pan = 'tin';
+      return s;
+    }
+  } catch { /* geen opslag beschikbaar */ }
+  return fresh();
+}
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch { /* ignore */ }
+}
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const kr = (n) => `${n.toLocaleString(locale())} kr`;
+const clock = (tt) => {
+  const mins = Math.round((7 * 60 + tt * 15 * 60) / 10) * 10;
+  return `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+};
+const findName = (k) => t(`find.${k}`);
+const locName = (k) => t(`loc.${k}`);
+const svTag = (sv) => (getLang() === 'sv' ? '' : ` <i lang="sv">${sv}</i>`);
+const invCount = () => Object.values(state.inv).reduce((a, b) => a + b, 0);
+const invValue = () => Object.entries(state.inv).reduce((s, [k, n]) => s + priceOf(k, state.day) * n, 0);
+const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+
+audio.setMuted(!state.sound);
+audio.setVibrate(state.vib !== false);
+applyDocument();
+
+// ---------- Opbouw ----------
+const app = $('#app');
+app.innerHTML = `
+<div class="shell">
+  <header class="top">
+    <div class="place" id="place"></div>
+    <div class="chips">
+      <span class="chip" id="clock"></span>
+      <span class="chip money" id="money"></span>
+    </div>
+  </header>
+  <main class="screens">
+    <section class="screen" id="s-beek">
+      <div class="scene" id="beek-scene"></div>
+      <div class="loc-row" id="loc-row"></div>
+      <div class="pan-wrap"><canvas id="pan"></canvas></div>
+      <p class="hint" id="hint" aria-live="polite"></p>
+      <div class="controls" id="controls"></div>
+    </section>
+    <section class="screen" id="s-dorp" hidden></section>
+    <section class="screen" id="s-stuga" hidden></section>
+    <section class="screen" id="s-rugzak" hidden></section>
+  </main>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <button class="update" id="update" hidden></button>
+  <div class="modal" id="modal" hidden></div>
+  <div class="title" id="title"></div>
+  <div class="rotate" id="rotate"><div><span>📱</span><p></p></div></div>
+</div>`;
+
+let tab = 'beek';
+let shopTab = 'guldsmed';
+
+const TAB_ICONS = { beek: '🏞️', dorp: '🏘️', stuga: '🏡', rugzak: '🎒' };
+function renderTabs() {
+  const nav = $('#tabs');
+  nav.setAttribute('aria-label', 'Menu');
+  nav.innerHTML = Object.keys(TAB_ICONS).map((k) => `<button data-tab="${k}" class="${k === tab ? 'active' : ''}" aria-current="${k === tab ? 'page' : 'false'}">
+    <span class="ico" aria-hidden="true">${TAB_ICONS[k]}</span><span class="lbl">${t(`tab.${k}`)}</span>${k === 'rugzak' ? '<b class="badge" id="badge" hidden></b>' : ''}</button>`).join('');
+  $('#rotate p').textContent = t('rotate');
+  $('#pan').setAttribute('aria-label', t('pan.aria'));
+}
+
+// ---------- De pan ----------
+const WATER = {
+  forest: ['#3f7f7a', '#244f4c'], dala: ['#4a7f8c', '#2a5260'], fell: ['#5a8a99', '#2e5866'], aurora: ['#3d6c80', '#1f3c4f'],
+};
+let lastCoveredToast = 0;
+const pan = new Pan($('#pan'), {
+  getOptions: () => {
+    const loc = LOCATIONS[state.loc];
+    return {
+      location: loc, pan: PANS[state.pan], sieve: state.tools.includes('sieve'), loupe: state.tools.includes('loupe'),
+      night: nightAmount(state.t), water: WATER[loc.scene],
+    };
+  },
+  onHint: (h) => { $('#hint').innerHTML = h; },
+  onPhase: (s) => { if (s !== 'reveal' || !$('#b-all')) renderControls(); },
+  onMeter: (m) => updateMeters(m),
+  onLoss: () => toast(t('toast.loss')),
+  onCovered: () => {
+    if (Date.now() - lastCoveredToast > 2500) { lastCoveredToast = Date.now(); toast(t('toast.covered')); }
+  },
+  onEmptyTap: () => doScoop(),
+  onCollect: (type) => {
+    state.inv[type] = (state.inv[type] || 0) + 1;
+    if (FINDS[type].kind === 'gold') state.stats.gold++;
+    if (!state.seen[type]) {
+      state.seen[type] = true;
+      toast(t('toast.newFind', { name: findName(type) + svTag(FINDS[type].sv) }));
+    }
+    save();
+    renderTop();
+  },
+  onDone: () => {
+    state.stats.pans++;
+    state.t = Math.min(1, state.t + 0.065);
+    if (state.t >= 0.84 && !state.eveningWarned) {
+      state.eveningWarned = true;
+      toast(t('toast.evening'));
+    } else if (state.t >= 1 && !state.lateWarned) {
+      state.lateWarned = true;
+      toast(t('toast.late'));
+    }
+    if (state.stats.pans === 1) toast(t('toast.firstPan'));
+    save();
+    renderTop();
+    renderBeekScene();
+    renderControls();
+  },
+});
+
+function doScoop() {
+  audio.unlock();
+  if (state.motion) enableMotion(true);
+  pan.scoop();
+}
+
+function holdButton(b, prop) {
+  const on = (e) => {
+    e.preventDefault(); audio.unlock(); pan[prop] = true; b.classList.add('down');
+    try { b.setPointerCapture(e.pointerId); } catch { /* */ }
+  };
+  const off = () => { pan[prop] = false; b.classList.remove('down'); };
+  b.addEventListener('pointerdown', on);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => b.addEventListener(ev, off));
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+const STEPS = ['sieve', 'soak', 'shake', 'tilt', 'reveal'];
+function stepIndex(st) {
+  return { sieve: 0, stones: 0, soak: 1, pan: 2, ready: 3, reveal: 4 }[st] ?? -1;
+}
+
+function renderControls() {
+  const c = $('#controls');
+  const st = pan.phase;
+  pan.holdShake = pan.holdTilt = pan.holdSieve = pan.holdKnead = false;
+  const idx = stepIndex(st);
+  const steps = idx < 0 ? '' : `<ol class="steps">${STEPS.map((k, i) => `<li class="${i < idx ? 'done' : i === idx ? 'on' : ''}">${i + 1} ${t(`step.${k}`)}</li>`).join('')}</ol>`;
+  const motionSupported = typeof DeviceMotionEvent !== 'undefined';
+  const motion = motionSupported ? `<button class="btn mini ${state.motion ? 'on' : ''}" id="b-motion" title="${t('ctl.motionTitle')}">${state.motion ? t('ctl.motionOn') : t('ctl.motionOff')}</button>` : '';
+  if (st === 'empty') {
+    const late = state.t >= 0.9;
+    c.innerHTML = `<button class="btn ${late ? '' : 'primary'} big" id="b-scoop">${t('ctl.scoop')}</button>
+      ${late ? `<button class="btn primary big gap" id="b-home">${t('ctl.sleepNow')}</button>` : ''}
+      <div class="sub-row">${motion}</div>`;
+    $('#b-scoop').onclick = doScoop;
+    if (late) $('#b-home').onclick = () => show('stuga');
+  } else if (st === 'sieve') {
+    c.innerHTML = `${steps}<button class="btn big swirl" id="b-h">${t('ctl.sieve')}</button>`;
+    holdButton($('#b-h'), 'holdSieve');
+  } else if (st === 'stones') {
+    c.innerHTML = `${steps}<button class="btn big" id="b-stones">${t('ctl.stones')}</button>`;
+    $('#b-stones').onclick = () => pan.tossAllStones();
+  } else if (st === 'soak') {
+    c.innerHTML = `${steps}<button class="btn big swirl" id="b-h">${t('ctl.knead')}</button>`;
+    holdButton($('#b-h'), 'holdKnead');
+  } else if (st === 'pan') {
+    c.innerHTML = `${steps}<div class="meters">
+        <div class="meter"><span>${t('ctl.mSettled')}</span><div class="bar"><i id="m-settled"></i></div></div>
+        <div class="meter"><span>${t('ctl.mSand')}</span><div class="bar sand"><i id="m-sand"></i></div></div>
+      </div>
+      <div class="two"><button class="btn big swirl" id="b-shake">${t('ctl.shake')}</button><button class="btn big tilt" id="b-tilt">${t('ctl.tilt')}</button></div>`;
+    holdButton($('#b-shake'), 'holdShake');
+    holdButton($('#b-tilt'), 'holdTilt');
+    updateMeters(pan.meters());
+  } else if (st === 'ready') {
+    c.innerHTML = `${steps}<button class="btn gold big" id="b-lift">${t('ctl.lift')}</button>`;
+    $('#b-lift').onclick = () => pan.liftPan();
+  } else if (st === 'reveal') {
+    c.innerHTML = `${steps}<button class="btn gold big" id="b-all">${t('ctl.takeAll')}</button>`;
+    $('#b-all').onclick = () => pan.takeAll();
+  }
+  const mb = $('#b-motion');
+  if (mb) mb.onclick = () => { if (state.motion) disableMotion(); else enableMotion(false); renderControls(); };
+}
+
+function updateMeters(m) {
+  const a = $('#m-settled'); const b = $('#m-sand');
+  if (!a || !b) return;
+  a.style.width = `${Math.round(m.settled * 100)}%`;
+  a.classList.toggle('good', m.settled >= 0.7);
+  b.style.width = `${Math.round(m.sand * 100)}%`;
+}
+
+// ---------- Schudden en kantelen met de telefoon ----------
+let motionOn = false;
+let baseBeta = null;
+let lastAcc = null;
+function onMotion(e) {
+  const a = e.acceleration;
+  let x; let y; let z;
+  if (a && a.x != null) { x = a.x; y = a.y; z = a.z; } else {
+    const g = e.accelerationIncludingGravity;
+    if (!g || g.x == null) return;
+    if (!lastAcc) lastAcc = { x: g.x, y: g.y, z: g.z };
+    lastAcc = { x: lastAcc.x * 0.8 + g.x * 0.2, y: lastAcc.y * 0.8 + g.y * 0.2, z: lastAcc.z * 0.8 + g.z * 0.2 };
+    x = g.x - lastAcc.x; y = g.y - lastAcc.y; z = g.z - lastAcc.z;
+  }
+  const mag = Math.hypot(x, y, z);
+  if (mag > 3) pan.sensorShake = (pan.sensorShake || 0) + Math.min(0.5, (mag - 3) * 0.04);
+}
+function onOrient(e) {
+  if (e.beta == null) return;
+  if (baseBeta === null) baseBeta = e.beta;
+  // de bovenkant van je telefoon voorover kantelen = de voorrand van de pan in het water
+  pan.sensorTilt = Math.max(0, Math.min(1, (baseBeta - e.beta - 8) / 25));
+}
+async function enableMotion(silent) {
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') throw new Error('denied');
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission();
+    }
+  } catch {
+    if (!silent) toast(t('toast.motionDenied'));
+    state.motion = false; save(); renderControls();
+    return;
+  }
+  if (!motionOn) {
+    window.addEventListener('devicemotion', onMotion);
+    window.addEventListener('deviceorientation', onOrient);
+    motionOn = true;
+  }
+  baseBeta = null;
+  if (!state.motion) {
+    state.motion = true; save();
+    toast(t('toast.motionOn'));
+  }
+  renderControls();
+}
+function disableMotion() {
+  window.removeEventListener('devicemotion', onMotion);
+  window.removeEventListener('deviceorientation', onOrient);
+  motionOn = false;
+  pan.sensorTilt = 0;
+  state.motion = false;
+  save();
+}
+
+function renderBeekScene() {
+  $('#beek-scene').innerHTML = locationScene(state.loc, LOCATIONS[state.loc].scene, state.t);
+  const catEl = $('#beek-scene .scene-cat');
+  if (catEl) catEl.addEventListener('click', petCat);
+  const row = $('#loc-row');
+  if (state.unlocked.length > 1) {
+    row.hidden = false;
+    row.innerHTML = LOCATION_ORDER.filter((k) => state.unlocked.includes(k)).map((k) =>
+      `<button class="loc-chip ${k === state.loc ? 'on' : ''}" data-loc="${k}">${locName(k)}</button>`).join('');
+    row.querySelector('.on')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+  } else row.hidden = true;
+}
+
+$('#loc-row').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-loc]');
+  if (!b) return;
+  if (pan.phase !== 'empty') { pan.updateHint(true); }
+  travel(b.dataset.loc);
+});
+
+function travel(k) {
+  if (k === state.loc) return;
+  state.loc = k;
+  save();
+  renderTop();
+  renderBeekScene();
+  toast(t('toast.welcome', { name: locName(k), region: LOCATIONS[k].region }));
+}
+
+function petCat() {
+  audio.unlock();
+  audio.purr();
+  audio.buzz([5, 30, 5, 30, 5]);
+  toast(t(`cat.${1 + Math.floor(Math.random() * 5)}`));
+}
+
+// ---------- Bovenbalk ----------
+function renderTop() {
+  const label = tab === 'dorp' ? `${t('top.dorp')} <small>${t('top.dorpSub')}</small>`
+    : tab === 'stuga' ? `${t('top.stuga')} <small>${t('top.stugaSub')}</small>`
+      : tab === 'rugzak' ? `${t('top.rugzak')} <small>${t('top.rugzakSub')}</small>`
+        : `${locName(state.loc)} <small>${LOCATIONS[state.loc].region}</small>`;
+  $('#place').innerHTML = label;
+  const night = state.t >= 0.86;
+  $('#clock').textContent = `${night ? '🌙' : '☀️'} ${t('clock.day', { n: state.day })} · ${clock(state.t)}`;
+  $('#money').textContent = `🪙 ${kr(state.kr)}`;
+  const n = invCount();
+  const badge = $('#badge');
+  if (badge) {
+    badge.hidden = n === 0;
+    badge.textContent = n > 99 ? '99+' : n;
+  }
+}
+
+// ---------- Tabs ----------
+$('#tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]');
+  if (b) { audio.unlock(); show(b.dataset.tab); }
+});
+
+function show(name) {
+  tab = name;
+  document.querySelectorAll('#tabs button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === name);
+    b.setAttribute('aria-current', b.dataset.tab === name ? 'page' : 'false');
+  });
+  for (const s of ['beek', 'dorp', 'stuga', 'rugzak']) $(`#s-${s}`).hidden = s !== name;
+  if (name === 'beek') { pan.resize(); pan.start(); renderControls(); } else pan.stop();
+  if (name === 'dorp') renderDorp();
+  if (name === 'stuga') renderStuga();
+  if (name === 'rugzak') renderRugzak();
+  renderTop();
+  $('.screens').scrollTop = 0;
+}
+
+// ---------- Dorp ----------
+const SHOPS = ['guldsmed', 'jarn', 'snickare', 'station'];
+function renderDorp() {
+  const el = $('#s-dorp');
+  const keepScroll = $('.screens').scrollTop;
+  let body = '';
+  if (shopTab === 'guldsmed') {
+    const rate = goldRate(state.day);
+    const pct = Math.round(rate * 100);
+    const mood = rate >= 1.1 ? t('shop.rateUp') : rate <= 0.9 ? t('shop.rateDown') : t('shop.rateEven');
+    const rows = FIND_ORDER.filter((k) => state.inv[k]).map((k) => {
+      const f = FINDS[k]; const n = state.inv[k]; const p = priceOf(k, state.day);
+      return `<li class="row">${findIcon(k, f)}<div class="grow"><b>${findName(k)}</b>${svTag(f.sv)}<small>${n} × ${kr(p)}</small></div>
+        <button class="btn small" data-sell="${k}">${t('shop.sell')}<br><b>${kr(n * p)}</b></button></li>`;
+    }).join('');
+    body = `<p class="shopkeep">👩‍🦳 <b>${t('shop.astrid')}:</b> “${invCount() ? t('shop.astridHas') : t('shop.astridEmpty')}”</p>
+      <div class="rate ${rate > 1 ? 'up' : rate < 1 ? 'down' : ''}"><span>${t('shop.rate')}</span><b>${rate > 1 ? '▲' : rate < 1 ? '▼' : '●'} ${pct}%</b><small>${mood}</small></div>
+      ${rows ? `<ul class="list">${rows}</ul><button class="btn primary wide" data-sellall>${t('shop.sellAll', { amount: kr(invValue()) })}</button>` : ''}`;
+  } else if (shopTab === 'jarn') {
+    body = `<p class="shopkeep">👨‍🔧 <b>${t('shop.sven')}:</b> “${t('shop.svenSays')}”</p><h3>${t('shop.pans')}</h3><ul class="list">` +
+      PAN_ORDER.map((k) => {
+        const p = PANS[k]; const own = state.pans.includes(k);
+        const btn = state.pan === k ? `<span class="tag">${t('shop.inUse')}</span>` : own ? `<button class="btn small" data-equip="${k}">${t('shop.use')}</button>`
+          : `<button class="btn small ${state.kr >= p.price ? 'primary' : ''}" data-buypan="${k}" ${state.kr < p.price ? 'disabled' : ''}>${kr(p.price)}</button>`;
+        const bonus = p.bonus ? ` (${p.bonus === 1 ? t('shop.bonus1') : t('shop.bonusN', { n: p.bonus })})` : '';
+        return `<li class="row"><span class="pan-dot" style="background:radial-gradient(circle at 40% 35%, ${p.bowl[0]}, ${p.bowl[1]});border-color:${p.rim}"></span><div class="grow"><b>${t(`pan.${k}`)}</b><small>${t(`pdesc.${k}`)}${bonus}</small></div>${btn}</li>`;
+      }).join('') + `</ul><h3>${t('shop.tools')}</h3><ul class="list">` +
+      Object.entries(TOOLS).map(([k, tl]) => {
+        const own = state.tools.includes(k);
+        return `<li class="row"><span class="emoji">${k === 'sieve' ? '🥅' : '🔍'}</span><div class="grow"><b>${t(`tool.${k}`)}</b>${svTag(tl.sv)}<small>${t(`tdesc.${k}`)}</small></div>${own ? `<span class="tag">${t('shop.have')}</span>`
+          : `<button class="btn small ${state.kr >= tl.price ? 'primary' : ''}" data-buytool="${k}" ${state.kr < tl.price ? 'disabled' : ''}>${kr(tl.price)}</button>`}</li>`;
+      }).join('') + '</ul>';
+  } else if (shopTab === 'snickare') {
+    body = `<p class="shopkeep">🧔 <b>${t('shop.lars')}:</b> “${t('shop.larsSays')}”</p><ul class="list">` +
+      FURNITURE.map((f) => {
+        const own = state.owned.includes(f.id);
+        return `<li class="row"><span class="emoji">${FURN_EMOJI[f.id]}</span><div class="grow"><b>${t(`furn.${f.id}`)}</b>${svTag(f.sv)}</div>${own ? `<span class="tag">${t('shop.inStuga')}</span>`
+          : `<button class="btn small ${state.kr >= f.price ? 'primary' : ''}" data-buyfurn="${f.id}" ${state.kr < f.price ? 'disabled' : ''}>${kr(f.price)}</button>`}</li>`;
+      }).join('') + '</ul>';
+  } else {
+    body = `<p class="shopkeep">🚂 <b>${t('shop.stationName')}:</b> “${t('shop.stationSays')}”</p><ul class="cards">` +
+      LOCATION_ORDER.map((k) => {
+        const l = LOCATIONS[k]; const open = state.unlocked.includes(k);
+        const btn = state.loc === k ? `<span class="tag">${t('shop.here')}</span>` : open ? `<button class="btn small primary" data-go="${k}">${t('shop.go')}</button>`
+          : `<button class="btn small ${state.kr >= l.cost ? 'primary' : ''}" data-ticket="${k}" ${state.kr < l.cost ? 'disabled' : ''}>${t('shop.ticket', { amount: kr(l.cost) })}</button>`;
+        return `<li class="card"><div class="mini-scene">${locationScene(k, l.scene, 0.4)}</div><div class="card-body"><b>${locName(k)}</b> <small class="region">${l.region}</small><p>${t(`blurb.${k}`)}</p>${btn}</div></li>`;
+      }).join('') + '</ul>';
+  }
+  el.innerHTML = `<div class="scene small">${villageScene(state.t)}</div>
+    <div class="seg" role="tablist">${SHOPS.map((k) => `<button role="tab" aria-selected="${k === shopTab}" class="${k === shopTab ? 'on' : ''}" data-shop="${k}">${t(`shop.${k}`)}</button>`).join('')}</div>
+    <div class="panel">${body}</div>`;
+  return keepScroll;
+}
+
+const FURN_EMOJI = {
+  rug: '🧶', plant: '🌺', curtains: '🪟', chairs: '🪑', table: '🍽️', catbed: '🧺', dalahorse: '🐴', shelf: '🫙',
+  lamp: '💡', painting: '🖼️', advent: '⭐', bed: '🛏️', books: '📚', wallpaper: '🌸', stove: '🔥', clock: '🕰️',
+};
+
+$('#s-dorp').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  audio.unlock();
+  const d = b.dataset;
+  if (d.shop) { shopTab = d.shop; renderDorp(); $('.screens').scrollTop = 0; return; }
+  const scroller = $('.screens');
+  const keep = scroller.scrollTop;
+  if (d.sell) sell([d.sell]);
+  else if ('sellall' in d) sell(Object.keys(state.inv));
+  else if (d.buypan) {
+    const p = PANS[d.buypan];
+    if (pay(p.price)) { state.pans.push(d.buypan); state.pan = d.buypan; toast(t('toast.boughtPan', { name: t(`pan.${d.buypan}`) })); audio.chime(); }
+  } else if (d.equip) { state.pan = d.equip; toast(t('toast.usePan', { name: t(`pan.${d.equip}`) })); }
+  else if (d.buytool) {
+    if (pay(TOOLS[d.buytool].price)) { state.tools.push(d.buytool); toast(t('toast.boughtTool', { name: t(`tool.${d.buytool}`) })); audio.chime(); }
+  } else if (d.buyfurn) {
+    const f = FURNITURE.find((x) => x.id === d.buyfurn);
+    if (pay(f.price)) {
+      state.owned.push(f.id);
+      audio.chime();
+      audio.buzz(15);
+      toast(t('toast.furn', { name: t(`furn.${f.id}`) }));
+      if (state.owned.length === FURNITURE.length) setTimeout(() => toast(t('toast.allDone')), 900);
+    }
+  } else if (d.ticket) {
+    const l = LOCATIONS[d.ticket];
+    if (pay(l.cost)) { state.unlocked.push(d.ticket); audio.chime(); travel(d.ticket); }
+  } else if (d.go) { travel(d.go); }
+  save();
+  renderTop();
+  renderDorp();
+  scroller.scrollTop = keep;
+  renderBeekScene();
+});
+
+function pay(n) {
+  if (state.kr < n) return false;
+  state.kr -= n;
+  return true;
+}
+
+function sell(keys) {
+  let total = 0;
+  for (const k of keys) {
+    const n = state.inv[k] || 0;
+    total += n * priceOf(k, state.day);
+    delete state.inv[k];
+  }
+  if (!total) return;
+  state.kr += total;
+  state.stats.earned += total;
+  audio.coins();
+  audio.buzz(15);
+  toast(t('toast.sold', { amount: kr(total) }));
+}
+
+// ---------- Stuga ----------
+function renderStuga() {
+  const owned = new Set(state.owned);
+  const n = owned.size; const total = FURNITURE.length;
+  const pct = Math.round((n / total) * 100);
+  const msg = n === 0 ? t('stuga.m0') : n < 6 ? t('stuga.m1') : n < 12 ? t('stuga.m2') : n < total ? t('stuga.m3') : t('stuga.m4');
+  $('#s-stuga').innerHTML = `
+    <div class="room">${roomScene(owned, state.t, t('stuga.aria'))}</div>
+    <div class="panel">
+      <div class="mys"><span>${t('stuga.mys')}</span><b>${n}/${total}</b></div>
+      <div class="bar"><span style="width:${pct}%"></span></div>
+      <p class="muted">${msg}</p>
+      <button class="btn primary wide" id="b-sleep">${t('stuga.sleep')}</button>
+      ${n < total ? `<button class="btn wide" id="b-shop">${t('stuga.shop')}</button>` : ''}
+    </div>`;
+  $('#b-sleep').onclick = sleep;
+  const bs = $('#b-shop');
+  if (bs) bs.onclick = () => { shopTab = 'snickare'; show('dorp'); };
+  $('#s-stuga .room').onclick = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * 360; const y = ((e.clientY - r.top) / r.height) * 300;
+    if (Math.hypot(x - 72, y - 252) < 40) petCat();
+  };
+}
+
+function sleep() {
+  audio.unlock();
+  state.day++;
+  state.t = 0.03;
+  state.eveningWarned = false;
+  state.lateWarned = false;
+  const note = t(`note.${(state.day * 7) % MORNING_NOTE_COUNT}`);
+  const rate = goldRate(state.day);
+  save();
+  modal(`<div class="sleep"><div class="moon">🌙 ✨</div><h2>${t('sleep.day', { n: state.day })}</h2><p>${note}</p>
+    <p class="rate-line">${t('shop.rate')}: <b>${rate > 1 ? '▲' : rate < 1 ? '▼' : '●'} ${Math.round(rate * 100)}%</b></p>
+    <button class="btn primary wide" data-close>${t('sleep.ok')}</button></div>`);
+  audio.chime();
+  renderTop();
+  renderStuga();
+  renderBeekScene();
+  renderControls();
+}
+
+// ---------- Rugzak ----------
+function langPicker(id) {
+  return `<div class="langs" id="${id}" role="group" aria-label="${t('bag.language')}">${LANGS.map((l) =>
+    `<button class="lang ${l.code === getLang() ? 'on' : ''}" data-lang="${l.code}" aria-pressed="${l.code === getLang()}"><span aria-hidden="true">${l.flag}</span>${l.label}</button>`).join('')}</div>`;
+}
+function bindLangPicker(root) {
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lang]');
+    if (b) { audio.unlock(); setLang(b.dataset.lang); }
+  });
+}
+
+function renderRugzak() {
+  const items = FIND_ORDER.filter((k) => state.inv[k]);
+  const found = FIND_ORDER.filter((k) => state.seen[k]).length;
+  $('#s-rugzak').innerHTML = `
+    <div class="panel">
+      <h3>${t('bag.pouch')}</h3>
+      ${items.length ? `<ul class="grid">${items.map((k) => `<li>${findIcon(k, FINDS[k], 38)}<b>${state.inv[k]}×</b><small>${findName(k)}</small></li>`).join('')}</ul>
+        <p class="muted">${t('bag.value', { amount: kr(invValue()) })}</p>` : `<p class="muted">${t('bag.empty')}</p>`}
+      <h3>${t('bag.collection')} <small>${found}/${FIND_ORDER.length}</small></h3>
+      <ul class="grid coll">${FIND_ORDER.map((k) => state.seen[k]
+        ? `<li>${findIcon(k, FINDS[k], 38)}<small>${findName(k)}</small>${getLang() === 'sv' ? '' : `<i lang="sv">${FINDS[k].sv}</i>`}</li>`
+        : `<li class="unknown"><span>?</span><small>${t('bag.unknown')}</small></li>`).join('')}</ul>
+      <h3>${t('bag.days')}</h3>
+      <ul class="stats">
+        <li><span>${t('bag.sDays')}</span><b>${state.day}</b></li>
+        <li><span>${t('bag.sPans')}</span><b>${state.stats.pans}</b></li>
+        <li><span>${t('bag.sGold')}</span><b>${state.stats.gold}</b></li>
+        <li><span>${t('bag.sEarned')}</span><b>${kr(state.stats.earned)}</b></li>
+      </ul>
+      <h3>${t('bag.settings')}</h3>
+      <p class="label">${t('bag.language')}</p>
+      ${langPicker('lang-bag')}
+      <button class="btn wide" id="b-sound">${state.sound ? t('bag.soundOn') : t('bag.soundOff')}</button>
+      ${'vibrate' in navigator ? `<button class="btn wide" id="b-vib">${state.vib !== false ? t('bag.vibOn') : t('bag.vibOff')}</button>` : ''}
+      ${isStandalone() ? '' : `<button class="btn wide" id="b-install">${t('bag.install')}</button>`}
+      <button class="btn wide danger" id="b-reset">${t('bag.reset')}</button>
+      <p class="version">Lilla Guldbäcken · v2.0</p>
+    </div>`;
+  bindLangPicker($('#lang-bag'));
+  $('#b-sound').onclick = () => { state.sound = !state.sound; audio.setMuted(!state.sound); save(); renderRugzak(); };
+  const vb = $('#b-vib');
+  if (vb) vb.onclick = () => { state.vib = state.vib === false; audio.setVibrate(state.vib); audio.buzz(20); save(); renderRugzak(); };
+  const ib = $('#b-install');
+  if (ib) ib.onclick = installTip;
+  $('#b-reset').onclick = () => modal(`<h2>${t('reset.title')}</h2><p>${t('reset.text')}</p>
+    <div class="two"><button class="btn wide" data-close>${t('reset.no')}</button><button class="btn wide danger" id="b-reset2">${t('reset.yes')}</button></div>`, () => {
+    $('#b-reset2').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch { /* */ } location.reload(); };
+  });
+}
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
+function installTip() {
+  if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; return; }
+  modal(`<h2>${t('install.title')}</h2>
+    <p>${t('install.ios')}</p>
+    <p>${t('install.android')}</p>
+    <p class="muted">${t('install.after')}</p>
+    <button class="btn primary wide" data-close>${t('ok')}</button>`);
+}
+
+// ---------- Meldingen en vensters ----------
+function toast(html) {
+  const box = $('#toasts');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = html;
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => el.classList.add('out'), 3000);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function modal(html, after) {
+  const m = $('#modal');
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  m.hidden = false;
+  m.onclick = (e) => {
+    if (e.target === m || e.target.closest('[data-close]')) { m.hidden = true; m.innerHTML = ''; }
+  };
+  after?.();
+  m.querySelector('.btn')?.focus?.({ preventScroll: true });
+}
+
+// ---------- Beginscherm ----------
+let titleOpen = true;
+function renderTitle() {
+  const el = $('#title');
+  if (!titleOpen) return;
+  const returning = state.stats.pans > 0 || state.kr > 0;
+  el.innerHTML = `
+    <div class="title-scene">${locationScene('adelfors', 'forest', 0.3)}</div>
+    <div class="title-body">
+      <div class="logo-pan" aria-hidden="true"><span></span></div>
+      <h1>Lilla Guldbäcken</h1>
+      <p class="sub">${t('title.sub')}</p>
+      ${langPicker('lang-title')}
+      <button class="btn primary big" id="b-play">${returning ? t('title.continue') : t('title.play')}</button>
+      <p class="muted small">${t('title.tagline')}</p>
+    </div>
+    <footer class="title-foot">${t('title.foot')}</footer>`;
+  bindLangPicker($('#lang-title'));
+  $('#b-play').onclick = () => {
+    audio.unlock();
+    if (!hasSavedLang()) setLang(getLang());
+    titleOpen = false;
+    el.classList.add('gone');
+    setTimeout(() => el.remove(), 500);
+    if (!state.introDone) {
+      state.introDone = true;
+      save();
+      modal(`<div class="letter"><p class="from">${t('letter.from')}</p>
+        <p>${t('letter.p1')}</p><p>${t('letter.p2')}</p><p>${t('letter.p3')}</p><p>${t('letter.p4')}</p>
+        <p class="sign">${t('letter.sign')}</p></div>
+        <button class="btn primary wide" data-close>${t('letter.go')}</button>`);
+    }
+  };
+}
+
+// ---------- Taal wisselen: alles opnieuw tekenen ----------
+onLangChange(() => {
+  renderTabs();
+  renderTop();
+  renderBeekScene();
+  renderControls();
+  pan.updateHint(true);
+  if (tab === 'dorp') renderDorp();
+  if (tab === 'stuga') renderStuga();
+  if (tab === 'rugzak') renderRugzak();
+  renderTitle();
+});
+
+// ---------- Offline en updates (service worker) ----------
+if ('serviceWorker' in navigator && window.isSecureContext && !import.meta.env.DEV) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      const offer = (w) => {
+        const b = $('#update');
+        b.innerHTML = t('update');
+        b.hidden = false;
+        b.onclick = () => { w.postMessage('skipWaiting'); };
+      };
+      if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w?.addEventListener('statechange', () => {
+          if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w);
+        });
+      });
+    }).catch(() => { /* geen offline-modus, het spel werkt gewoon */ });
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloading) return;
+      reloading = true;
+      location.reload();
+    });
+  });
+}
+
+// iOS: knijp-zoom in het spel voorkomen (de pan gebruikt vegen)
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+// ---------- Start ----------
+renderTabs();
+renderTop();
+renderBeekScene();
+renderControls();
+pan.updateHint(true);
+renderTitle();
+pan.start();
+if (import.meta.env.DEV) window.__game = { pan, get state() { return state; }, show };
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pan.stop(); save(); } else if (tab === 'beek') pan.start();
+});
+window.addEventListener('pagehide', save);

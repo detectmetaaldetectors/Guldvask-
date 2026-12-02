@@ -1,0 +1,19 @@
+{
+  "name": "Lilla Guldbäcken",
+  "short_name": "Guldbäcken",
+  "description": "Een rustig goudzoekspel in Zweden · Ett lugnt guldvaskningsspel i Sverige · A cosy gold panning game in Sweden",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#10231b",
+  "theme_color": "#1d3b2f",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

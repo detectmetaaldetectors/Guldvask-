@@ -1,0 +1,999 @@
+// De goudpan in vijf echte stappen:
+// 1 zeven, 2 onderdompelen en klei losmaken, 3 schudden (het goud zakt), 4 kantelen en spoelen
+// (water en licht zand stromen over de voorrand), 5 rondjes draaien en het goud opzuigen.
+import { FINDS } from './data.js';
+import * as audio from './audio.js';
+import { t } from './i18n.js';
+
+const TAU = Math.PI * 2;
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function pickWeighted(table) {
+  const entries = Object.entries(table);
+  const total = entries.reduce((s, [, w]) => s + w, 0);
+  let r = Math.random() * total;
+  for (const [k, w] of entries) { r -= w; if (r <= 0) return k; }
+  return entries[0][0];
+}
+
+function shapePoints(n, wobble) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    const k = 1 - wobble + Math.random() * wobble * 2;
+    pts.push([Math.cos(a) * k, Math.sin(a) * k]);
+  }
+  return pts;
+}
+
+function inDisk(rMax) {
+  const a = Math.random() * TAU; const r = Math.sqrt(Math.random()) * rMax;
+  return [Math.cos(a) * r, Math.sin(a) * r];
+}
+
+// Hoe makkelijk iets meespoelt (1 = licht zand) en hoe diep het wil zakken bij schudden (0 = bodem).
+const MOBILITY = { gold_flake: 0.35, gold_grain: 0.22, gold_nugget: 0.05, gem: 0.4, ore: 0.3, relic: 0.25 };
+const BIG_RELICS = ['fossil', 'meteorite'];
+
+export class Pan {
+  constructor(canvas, hooks) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.hooks = hooks;
+    this.stage = 'empty';
+    this.grains = []; this.pebbles = []; this.finds = []; this.stones = []; this.lumps = []; this.roots = [];
+    this.fx = []; this.floaters = [];
+    this.time = 0;
+    this.shake = 0; this.tilt = 0; this.touchTilt = 0; this.holdShake = false; this.holdTilt = false; this.holdSieve = false; this.holdKnead = false;
+    this.sensorTilt = 0;
+    this.spin = 0; this.swirlAngle = 0; this.energy = 0; this.dir = 1; this.swirlTotal = 0;
+    this.sieveEnergy = 0;
+    this.wobX = 0; this.wobY = 0;
+    this.pointer = null;
+    this.running = false;
+    this._hintT = 0;
+    this.bindPointer();
+    this.resize();
+    this._ro = new ResizeObserver(() => this.resize());
+    this._ro.observe(canvas);
+  }
+
+  get opts() { return this.hooks.getOptions(); }
+  get phase() { return this.stage; }
+
+  resize() {
+    const r = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    this.w = Math.max(1, r.width);
+    this.h = Math.max(1, r.height);
+    this.canvas.width = Math.round(this.w * dpr);
+    this.canvas.height = Math.round(this.h * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.cx = this.w / 2;
+    this.cy = this.h / 2 + 6;
+    this.R = Math.max(40, Math.min(this.w * 0.38, this.h * 0.4));
+  }
+
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now();
+    const loop = (now) => {
+      if (!this.running) return;
+      const dt = Math.min(0.05, (now - this.last) / 1000);
+      this.last = now;
+      this.update(dt);
+      this.draw();
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  stop() { this.running = false; cancelAnimationFrame(this.raf); audio.setSwirl(0); }
+
+  setStage(s) {
+    if (s === this.stage) return;
+    this.stage = s;
+    this.hooks.onPhase?.(s);
+    this.updateHint(true);
+  }
+
+  // ---------- Stap 0: grind scheppen ----------
+  scoop() {
+    if (this.stage !== 'empty') return;
+    const o = this.opts; const loc = o.location;
+    this.grains = [];
+    for (let i = 0; i < 330; i++) {
+      const [x, y] = inDisk(0.82);
+      this.grains.push({ x, y, z: Math.random(), kind: 'sand', c: loc.sand[i % loc.sand.length], s: rand(1.6, 3.3), w: 1, k: rand(0.7, 1.3), fall: null, a: 1 });
+    }
+    for (let i = 0; i < 46; i++) {
+      const [x, y] = inDisk(0.8);
+      this.grains.push({ x, y, z: Math.random(), kind: 'black', c: i % 2 ? '#24211e' : '#34302b', s: rand(1.3, 2.1), w: 0.3, k: rand(0.7, 1.3), fall: null, a: 1 });
+    }
+    this.initialSand = 330;
+    // grote stenen blijven in de zeef liggen
+    this.stones = [];
+    for (let i = 0, n = randInt(5, 8); i < n; i++) {
+      const [x, y] = inDisk(0.68);
+      const g = randInt(100, 150);
+      this.stones.push({ x, y, s: rand(15, 22) * (this.R / 150), c: `rgb(${g},${g - 6},${g - 14})`, pts: shapePoints(10, 0.15), rot: Math.random() * TAU, out: null });
+    }
+    // middelgrote steentjes vallen door de zeef en moet je later uit de pan tikken
+    this.pebbles = [];
+    for (let i = 0, n = randInt(2, 4); i < n; i++) {
+      const [x, y] = inDisk(0.7);
+      const g = randInt(95, 140);
+      this.pebbles.push({ x, y, z: rand(0.3, 0.9), s: rand(7, 10) * (this.R / 150), c: `rgb(${g},${g - 8},${g - 16})`, pts: shapePoints(9, 0.18), rot: Math.random() * TAU, out: null, w: 0.3 });
+    }
+    // vondsten
+    const n = randInt(loc.finds[0], loc.finds[1]) + o.pan.bonus;
+    this.finds = []; this.sieveFinds = [];
+    let hasGold = false;
+    for (let i = 0; i < n; i++) {
+      const type = pickWeighted(loc.table);
+      if (FINDS[type].kind === 'gold') hasGold = true;
+      const f = this.makeFind(type);
+      if (BIG_RELICS.includes(type)) this.sieveFinds.push(f); else this.finds.push(f);
+    }
+    if (!hasGold) this.finds.push(this.makeFind('flake'));
+    // kleiklonten en wortels voor stap 2
+    this.lumps = [];
+    for (let i = 0, m = randInt(3, 5); i < m; i++) {
+      const [x, y] = inDisk(0.62);
+      this.lumps.push({ x, y, s: rand(13, 19) * (this.R / 150), hp: 3, pts: shapePoints(10, 0.2), hit: 0, hide: null });
+    }
+    // soms zit een vondst verstopt in een kleiklont
+    if (this.finds.length > 1 && Math.random() < 0.6) {
+      const f = this.finds[0]; f.inLump = true; this.lumps[0].hide = f;
+    }
+    this.roots = [];
+    for (let i = 0, m = randInt(1, 2); i < m; i++) {
+      const [x, y] = inDisk(0.5);
+      this.roots.push({ x, y, a: Math.random() * TAU, len: rand(0.35, 0.55), out: null, bends: [rand(-0.4, 0.4), rand(-0.4, 0.4), rand(-0.4, 0.4)] });
+    }
+    this.lostThisPan = 0;
+    this.warnedLoss = false;
+    this.shake = 0; this.tilt = 0; this.touchTilt = 0; this.energy = 0; this.swirlTotal = 0;
+    audio.scoop();
+    this.splash(this.cx, this.cy, 14, '#b89c74');
+    this.setStage('sieve');
+  }
+
+  makeFind(type) {
+    const f = FINDS[type];
+    const [x, y] = inDisk(0.7);
+    const big = type === 'nugget' || type === 'meteorite';
+    let mob = MOBILITY[f.kind] ?? 0.3;
+    if (f.kind === 'gold') mob = type === 'flake' ? MOBILITY.gold_flake : type === 'grain' ? MOBILITY.gold_grain : MOBILITY.gold_nugget;
+    return {
+      type, x, y, z: rand(0.2, 1), s: rand(f.size[0], f.size[1]) * (this.R / 150),
+      rot: Math.random() * TAU, pts: shapePoints(big ? 11 : 7, type === 'flake' ? 0.45 : 0.25),
+      exposure: 0, taken: null, lost: null, glint: Math.random() * TAU, w: mob,
+      target: f.kind === 'gold' ? 0 : f.kind === 'gem' ? 0.35 : 0.25, gold: f.kind === 'gold',
+    };
+  }
+
+  // ---------- Invoer ----------
+  bindPointer() {
+    const c = this.canvas;
+    c.addEventListener('pointerdown', (e) => {
+      audio.unlock();
+      c.setPointerCapture?.(e.pointerId);
+      const p = this.local(e);
+      this.pointer = { id: e.pointerId, x: p.x, y: p.y, sx: p.x, sy: p.y, moved: 0 };
+    });
+    c.addEventListener('pointermove', (e) => {
+      const pr = this.pointer;
+      if (!pr || pr.id !== e.pointerId) return;
+      const p = this.local(e);
+      const dx = p.x - pr.x; const dy = p.y - pr.y;
+      const d = Math.hypot(dx, dy);
+      pr.moved += d;
+      const R = this.R;
+      if (this.stage === 'sieve') {
+        this.sieveEnergy = Math.min(2, this.sieveEnergy + (d / R) * 1.3);
+      } else if (this.stage === 'soak') {
+        // over een kleiklont wrijven maakt hem los
+        for (const l of this.lumps) {
+          if (l.hp <= 0) continue;
+          const [lx, ly] = this.toScreen(l.x, l.y);
+          if (Math.hypot(lx - p.x, ly - p.y) < l.s * 1.6) { l.rub = (l.rub || 0) + d / R; if (l.rub > 0.5) { l.rub = 0; this.hitLump(l); } }
+        }
+      } else if (this.stage === 'pan' || this.stage === 'ready') {
+        // heen en weer = schudden, omhoog = kantelen (de voorrand gaat het water in)
+        if (Math.abs(dx) > Math.abs(dy) * 1.2) this.shake = Math.min(1.6, this.shake + (Math.abs(dx) / R) * 1.5);
+        else this.touchTilt = clamp(this.touchTilt - (dy / R) * 1.4, 0, 1);
+      } else if (this.stage === 'reveal') {
+        const a0 = Math.atan2(pr.y - this.cy, pr.x - this.cx);
+        const a1 = Math.atan2(p.y - this.cy, p.x - this.cx);
+        let da = a1 - a0;
+        if (da > Math.PI) da -= TAU;
+        if (da < -Math.PI) da += TAU;
+        if (Math.hypot(p.x - this.cx, p.y - this.cy) > R * 0.15) {
+          this.energy = Math.min(2, this.energy + Math.abs(da) * 0.8);
+          this.dir = Math.sign(da) || this.dir;
+          this.swirlTotal += Math.abs(da);
+        }
+      }
+      pr.x = p.x; pr.y = p.y;
+    });
+    const end = (e) => {
+      const pr = this.pointer;
+      if (!pr || pr.id !== e.pointerId) return;
+      this.pointer = null;
+      this.touchTilt = 0; // loslaten: de pan komt weer plat
+      if (pr.moved < 14) this.tap(pr.sx, pr.sy);
+    };
+    c.addEventListener('pointerup', end);
+    c.addEventListener('pointercancel', () => { this.pointer = null; this.touchTilt = 0; });
+  }
+
+  local(e) {
+    const r = this.canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  // Pan-coördinaten (eenheidscirkel) naar het scherm, met kanteling en schudden.
+  get sy() { return 1 - this.tilt * 0.28; }
+  get pcx() { return this.cx + this.wobX; }
+  get pcy() { return this.cy + this.wobY - this.tilt * this.R * 0.1; }
+  toScreen(x, y) { return [this.pcx + x * this.R, this.pcy + y * this.R * this.sy]; }
+
+  tap(x, y) {
+    const near = (list, ok, minR, fac) => {
+      let best = null; let bd = Infinity;
+      for (const it of list) {
+        if (!ok(it)) continue;
+        const [px, py] = this.toScreen(it.x, it.y);
+        const d = Math.hypot(px - x, py - y);
+        if (d < Math.max(minR, it.s * fac) && d < bd) { bd = d; best = it; }
+      }
+      return best;
+    };
+    if (this.stage === 'empty') {
+      if (Math.hypot(x - this.cx, y - this.cy) < this.R * 1.1) this.hooks.onEmptyTap?.();
+      return;
+    }
+    if (this.stage === 'stones' || this.stage === 'sieve') {
+      // een bijzondere vondst ziet eruit als een modderige steen tot je hem oppakt
+      const f = this.stage === 'stones' && near(this.sieveFinds, (s) => !s.taken, 26, 2.2);
+      if (f) { this.take(f, t('pan.notStone')); this.checkStones(); return; }
+      const s = near(this.stones, (s) => !s.out, 26, 1.4);
+      if (s && this.stage === 'stones') { this.toss(s); this.checkStones(); }
+      return;
+    }
+    if (this.stage === 'soak') {
+      const r = near(this.roots.map((rt) => ({ ...rt, s: 30, ref: rt })), (rt) => !rt.ref.out, 34, 1);
+      if (r) { this.pullRoot(r.ref); return; }
+      const l = near(this.lumps, (l) => l.hp > 0, 26, 1.6);
+      if (l) this.hitLump(l);
+      return;
+    }
+    if (this.stage === 'pan' || this.stage === 'ready') {
+      // onder water en zand kun je niets pakken, alleen kiezels eruit pikken
+      const p = near(this.pebbles, (p) => !p.out, 26, 1.8);
+      if (p) this.toss(p);
+      return;
+    }
+    if (this.stage === 'reveal') {
+      const f = near(this.finds, (f) => !f.taken && !f.lost && f.exposure > 0.7, 28, 2.4);
+      if (f) { this.take(f); return; }
+      const hidden = near(this.finds, (f) => !f.taken && !f.lost, 30, 2.4);
+      if (hidden) this.hooks.onCovered?.();
+    }
+  }
+
+  toss(s) {
+    const [px, py] = this.toScreen(s.x, s.y);
+    const ang = Math.atan2(py - this.cy, px - this.cx) + rand(-0.4, 0.4);
+    s.out = { x: px, y: py, vx: Math.cos(ang) * 420, vy: Math.sin(ang) * 420 - 240, t: 0 };
+    audio.thud();
+    audio.buzz(8);
+    this.updateHint(true);
+  }
+
+  tossAllStones() {
+    for (const f of this.sieveFinds) if (!f.taken) this.take(f);
+    for (const s of this.stones) if (!s.out) this.toss(s);
+    this.checkStones();
+  }
+
+  checkStones() {
+    if (this.stage === 'stones' && this.stones.every((s) => s.out) && this.sieveFinds.every((f) => f.taken)) {
+      clearTimeout(this._st);
+      this._st = setTimeout(() => this.fillPan(), 500);
+    }
+  }
+
+  fillPan() {
+    // het gezeefde grind gaat de pan in, onder water
+    for (const g of this.grains) { const [x, y] = inDisk(0.8); g.x = x; g.y = y; g.fall = null; g.a = 1; }
+    this.splash(this.cx, this.cy, 22, '#9fc7d6');
+    audio.scoop();
+    this.setStage('soak');
+  }
+
+  hitLump(l) {
+    if (l.hp <= 0) return;
+    l.hp--; l.hit = 0.25;
+    const [x, y] = this.toScreen(l.x, l.y);
+    this.splash(x, y, 8, '#7a5a3a');
+    audio.thud();
+    audio.buzz(6);
+    if (l.hp <= 0) {
+      // de klei valt uit elkaar in zand
+      for (let i = 0; i < 14; i++) this.grains.push({ x: l.x + rand(-0.06, 0.06), y: l.y + rand(-0.06, 0.06), z: Math.random(), kind: 'sand', c: '#8f6e4c', s: rand(1.6, 3), w: 1, k: rand(0.7, 1.3), fall: null, a: 1 });
+      this.initialSand += 14;
+      if (l.hide) { l.hide.inLump = false; l.hide.x = l.x; l.hide.y = l.y; l.hide.z = 0.9; }
+    }
+    this.checkSoak();
+  }
+
+  pullRoot(r) {
+    const [x, y] = this.toScreen(r.x, r.y);
+    r.out = { x, y, vx: rand(-150, 150), vy: -380, t: 0 };
+    audio.thud();
+    this.checkSoak();
+  }
+
+  kneadStep() {
+    const l = this.lumps.find((q) => q.hp > 0);
+    if (l) this.hitLump(l);
+    else { const r = this.roots.find((q) => !q.out); if (r) this.pullRoot(r); }
+  }
+
+  checkSoak() {
+    if (this.stage === 'soak' && this.lumps.every((l) => l.hp <= 0) && this.roots.every((r) => r.out)) {
+      clearTimeout(this._sk);
+      this._sk = setTimeout(() => this.setStage('pan'), 400);
+    }
+    this.updateHint(true);
+  }
+
+  liftPan() {
+    if (this.stage !== 'ready') return;
+    // het laatste lichte zand is weg; alleen zwart zand en een lepel water blijven
+    for (const g of this.grains) if (g.kind === 'sand') g.fadeOut = true;
+    for (const g of this.grains) if (g.kind === 'black') { const [x, y] = inDisk(0.45); g.x = x; g.y = y; g.z = 1; }
+    for (const f of this.finds) {
+      if (f.taken || f.lost) continue;
+      const [x, y] = inDisk(0.4); f.x = x; f.y = y; f.z = 0.5; f.exposure = 0;
+      // het zware zwarte zand ligt bovenop het goud; je moet het eerst opzij draaien
+      for (let i = 0; i < 14; i++) {
+        this.grains.push({ x: x + rand(-0.07, 0.07), y: y + rand(-0.07, 0.07), z: 1, kind: 'black', c: i % 2 ? '#24211e' : '#34302b', s: rand(1.6, 2.6), w: 0.3, k: rand(0.6, 1.1), fall: null, a: 1 });
+      }
+    }
+    this.tilt = 0; this.touchTilt = 0; this.shake = 0;
+    this.swirlTotal = 0;
+    this.setStage('reveal');
+  }
+
+  take(f, prefix = '') {
+    const [x, y] = this.toScreen(f.x, f.y);
+    f.taken = { x, y, t: 0 };
+    const info = FINDS[f.type];
+    audio.plink(f.type === 'nugget' || info.price >= 100 ? 'rare' : info.kind === 'gold' ? 'gold' : 'gem');
+    audio.buzz(info.price >= 100 ? [10, 40, 20] : 12);
+    this.floaters.push({ x, y: y - 10, text: `${prefix}+ ${t(`find.${f.type}`)}`, t: 0, rare: info.price >= 100 });
+    this.hooks.onCollect?.(f.type);
+    this.checkDone();
+  }
+
+  takeAll() {
+    if (this.stage !== 'reveal') return;
+    const open = this.finds.filter((f) => !f.taken && !f.lost && f.exposure > 0.7);
+    if (!open.length) { this.hooks.onCovered?.(); return; }
+    for (const f of open) this.take(f);
+  }
+
+  checkDone() {
+    if (this.stage === 'reveal' && this.finds.every((f) => f.taken || f.lost)) {
+      clearTimeout(this._doneT);
+      this._doneT = setTimeout(() => {
+        this.grains = []; this.pebbles = []; this.finds = []; this.stones = []; this.lumps = []; this.roots = [];
+        this.setStage('empty');
+        this.hooks.onDone?.({ lost: this.lostThisPan });
+      }, 750);
+    }
+    this.updateHint(true);
+  }
+
+  splash(x, y, n, c) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU; const v = rand(40, 160);
+      this.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rand(0.4, 0.8), t: 0, c, s: rand(1.5, 3.5) });
+    }
+  }
+
+  // Meters voor het scherm: hoe goed het goud gezakt is en hoeveel licht zand er nog is.
+  meters() {
+    const gold = this.finds.filter((f) => f.gold && !f.taken && !f.lost && !f.inLump);
+    const settled = gold.length ? 1 - gold.reduce((s, f) => s + f.z, 0) / gold.length : 1;
+    const sand = this.grains.filter((g) => g.kind === 'sand').length;
+    return { settled: clamp(settled, 0, 1), sand: clamp(sand / (this.initialSand || 1), 0, 1), tilt: this.tilt };
+  }
+
+  updateHint(force) {
+    let h = '';
+    const st = this.stage;
+    if (st === 'empty') h = t('hint.empty');
+    else if (st === 'sieve') h = t('hint.sieve');
+    else if (st === 'stones') h = t('hint.stones');
+    else if (st === 'soak') h = t('hint.soak');
+    else if (st === 'pan' || st === 'ready') {
+      const m = this.meters();
+      const peb = this.pebbles.some((p) => !p.out) ? t('hint.pebbles') : '';
+      if (st === 'ready') h = t('hint.ready');
+      else if (this.tilt > 0.3) h = m.settled < 0.6 ? t('hint.tiltEarly') : t('hint.tilting');
+      else if (m.settled < 0.7) h = t('hint.shake') + peb;
+      else h = t('hint.tilt') + peb;
+    } else if (st === 'reveal') {
+      const open = this.finds.some((f) => !f.taken && !f.lost && f.exposure > 0.7);
+      h = !this.finds.some((f) => !f.taken && !f.lost) ? t('hint.panEmpty') : open ? t('hint.glint') : t('hint.reveal');
+    }
+    if (h !== this._hint || force) {
+      this._hint = h;
+      this.hooks.onHint?.(h);
+    }
+  }
+
+  // ---------- Natuurkunde ----------
+  update(dt) {
+    this.time += dt;
+    const o = this.opts;
+    const st = this.stage;
+    const sensorShake = this.sensorShake || 0;
+    this.sensorShake = 0;
+
+    if (st === 'sieve') {
+      if (this.holdSieve) this.sieveEnergy = Math.min(1.4, this.sieveEnergy + dt * 3);
+      this.sieveEnergy = Math.min(2, this.sieveEnergy + sensorShake);
+      this.sieveEnergy *= Math.exp(-dt * 2.5);
+      const E = this.sieveEnergy;
+      const speed = (o.sieve ? 2.2 : 1.2) * E;
+      let fallen = 0;
+      for (const g of this.grains) {
+        if (g.fall === null && Math.random() < speed * dt * 0.9) g.fall = 0;
+        if (g.fall !== null) { g.fall += dt; fallen++; }
+        else { g.x += (Math.random() - 0.5) * E * 0.01; g.y += (Math.random() - 0.5) * E * 0.01; }
+      }
+      this.wobX = Math.sin(this.time * 28) * Math.min(5, E * 4);
+      this.wobY = 0;
+      if (fallen / this.grains.length > 0.93) {
+        for (const g of this.grains) if (g.fall === null) g.fall = 0;
+        this.setStage('stones');
+      }
+    } else if (st === 'soak') {
+      this.wobX = 0; this.wobY = 0;
+      if (this.holdKnead) { this._kn = (this._kn || 0) + dt; if (this._kn > 0.28) { this._kn = 0; this.kneadStep(); } }
+      for (const l of this.lumps) l.hit = Math.max(0, l.hit - dt);
+    } else if (st === 'pan' || st === 'ready') {
+      // schudden
+      if (this.holdShake) this.shake = Math.min(1.3, this.shake + dt * 3.5);
+      this.shake = Math.min(1.6, this.shake + sensorShake);
+      this.shake *= Math.exp(-dt * 2.6);
+      const S = this.shake;
+      // kantelen
+      const target = Math.max(this.touchTilt, this.holdTilt ? 1 : 0, this.sensorTilt || 0);
+      this.tilt += (target - this.tilt) * Math.min(1, dt * 6);
+      const T = this.tilt;
+      const f = clamp((T - 0.25) / 0.75, 0, 1);
+      this.wobX = Math.sin(this.time * 32) * Math.min(7, S * 5);
+      this.wobY = 0;
+      const wash = 0.55 * o.pan.wash;
+      const strat = 0.65 * (o.pan.riffles ? 1.2 : 1);
+
+      const move = (p, isFind) => {
+        const target = p.kind === 'sand' ? 1 : p.kind === 'black' ? 0.15 : p.target ?? 0.5;
+        if (S > 0.02) {
+          p.z += (target - p.z) * Math.min(1, S * dt * strat * (p.kind === 'sand' ? 1.2 : 1.5));
+          p.x += (Math.random() - 0.5) * S * 0.012;
+          p.y += (Math.random() - 0.5) * S * 0.012;
+        }
+        if (f > 0) {
+          const mob = (p.w ?? 1) * (0.12 + 0.88 * p.z * p.z) * (p.k || 1);
+          p.y -= f * mob * wash * dt;
+          p.x += (Math.random() - 0.5) * f * 0.01;
+          // wegspoelen van de bovenlaag woelt alles een beetje om
+          const mixTo = p.kind === 'sand' ? 0.45 : 0.4;
+          p.z += (mixTo - p.z) * f * dt * (isFind ? 0.35 : 0.7);
+        }
+        const r2 = p.x * p.x + p.y * p.y;
+        if (r2 > 0.92 * 0.92) {
+          if (f > 0.05 && p.y < -0.3) return true; // over de voorrand weggespoeld
+          const r = Math.sqrt(r2);
+          p.x *= 0.92 / r; p.y *= 0.92 / r;
+        }
+        return false;
+      };
+
+      const keep = [];
+      for (const g of this.grains) {
+        if (move(g, false)) {
+          if (Math.random() < 0.3) { const [x, y] = this.toScreen(g.x, g.y); this.fx.push({ x, y, vx: rand(-40, 40), vy: -rand(60, 140), life: 0.6, t: 0, c: g.c, s: g.s }); }
+          continue;
+        }
+        keep.push(g);
+      }
+      this.grains = keep;
+      for (const p of this.pebbles) {
+        if (p.out) continue;
+        p.kind = 'pebble'; p.target = 0.6;
+        if (move(p, true)) { const [x, y] = this.toScreen(p.x, p.y); p.out = { x, y, vx: rand(-60, 60), vy: -200, t: 0 }; }
+      }
+      for (const fd of this.finds) {
+        if (fd.taken || fd.lost || fd.inLump) continue;
+        if (move(fd, true)) {
+          const [x, y] = this.toScreen(fd.x, fd.y);
+          fd.lost = { x, y, t: 0 };
+          this.lostThisPan++;
+          this.floaters.push({ x, y: y + 10, text: t('pan.lost', { name: t(`find.${fd.type}`) }), t: 0, lost: true });
+          if (!this.warnedLoss) { this.warnedLoss = true; this.hooks.onLoss?.(fd.type); }
+        }
+      }
+      // water stroomt over de voorrand
+      if (f > 0.1 && Math.random() < f * 0.9) {
+        const a = -Math.PI / 2 + rand(-0.7, 0.7);
+        const [x, y] = this.toScreen(Math.cos(a), Math.sin(a));
+        this.fx.push({ x, y, vx: Math.cos(a) * 30, vy: -rand(40, 110), life: rand(0.4, 0.7), t: 0, c: 'rgba(200,235,245,0.8)', s: rand(2, 4) });
+      }
+      audio.setSwirl(Math.min(1, S * 0.7 + f));
+      const m = this.meters();
+      const ready = m.sand < 0.12 && !this.pebbles.some((p) => !p.out);
+      if (ready && st === 'pan') this.setStage('ready');
+      else if (!ready && st === 'ready') this.setStage('pan');
+    } else if (st === 'reveal') {
+      this.energy *= Math.exp(-dt * 1.8);
+      this.energy = Math.min(2, this.energy + sensorShake * 0.5);
+      const E = this.energy;
+      this.spin += ((this.dir || 1) * E * 3 - this.spin) * Math.min(1, dt * 5);
+      this.swirlAngle += this.spin * dt;
+      this.wobX = Math.cos(this.swirlAngle * 1.3) * Math.min(5, E * 3);
+      this.wobY = Math.sin(this.swirlAngle * 1.3) * Math.min(5, E * 3);
+      for (const g of this.grains) {
+        if (g.fadeOut) { g.a -= dt * 1.6; continue; }
+        const r = Math.hypot(g.x, g.y); let th = Math.atan2(g.y, g.x);
+        th += this.spin * dt * (0.4 + 0.6 * r);
+        const nr = Math.min(0.9, r + E * dt * 0.22 * g.k);
+        g.x = Math.cos(th) * nr; g.y = Math.sin(th) * nr;
+      }
+      this.grains = this.grains.filter((g) => !g.fadeOut || g.a > 0);
+      for (const fd of this.finds) {
+        if (fd.taken || fd.lost) continue;
+        const r = Math.hypot(fd.x, fd.y); let th = Math.atan2(fd.y, fd.x);
+        th += this.spin * dt * 0.2;
+        const nr = Math.max(0.08, r - E * dt * 0.03);
+        fd.x = Math.cos(th) * nr; fd.y = Math.sin(th) * nr;
+      }
+      audio.setSwirl(Math.min(0.6, E * 0.5));
+      if (this.swirlTotal > 2.5 && !this._allBtn) { this._allBtn = true; this.hooks.onPhase?.('reveal'); }
+    } else {
+      this.wobX = 0; this.wobY = 0;
+      audio.setSwirl(0);
+    }
+    if (st !== 'reveal') this._allBtn = false;
+    if (st !== 'pan' && st !== 'ready') this.tilt += (0 - this.tilt) * Math.min(1, dt * 6);
+
+    // hoeveel ligt er nog bovenop elke vondst?
+    if (st === 'reveal') {
+      for (const fd of this.finds) {
+        if (fd.taken || fd.lost || fd.inLump) continue;
+        const [fx, fy] = this.toScreen(fd.x, fd.y);
+        const rr = (fd.s + 8) * (fd.s + 8);
+        let cover = 0;
+        for (const g of this.grains) {
+          if (g.fadeOut) continue;
+          const [gx, gy] = this.toScreen(g.x, g.y);
+          const dx = gx - fx; const dy = gy - fy;
+          if (dx * dx + dy * dy < rr) cover++;
+        }
+        const t = cover === 0 ? 1 : cover <= 2 ? 0.5 : 0;
+        fd.exposure += (t - fd.exposure) * Math.min(1, dt * 4);
+      }
+    }
+
+    for (const list of [this.stones, this.pebbles, this.roots]) {
+      for (const p of list) {
+        if (!p.out) continue;
+        p.out.t += dt; p.out.x += p.out.vx * dt; p.out.y += p.out.vy * dt; p.out.vy += 900 * dt;
+      }
+    }
+    this.pebbles = this.pebbles.filter((p) => !p.out || p.out.t < 1.2);
+    for (const fd of this.finds) { if (fd.taken) fd.taken.t += dt; if (fd.lost) fd.lost.t += dt; }
+    if (this.sieveFinds) for (const fd of this.sieveFinds) if (fd.taken) fd.taken.t += dt;
+    for (const e of this.fx) { e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.vy += 300 * dt; }
+    this.fx = this.fx.filter((e) => e.t < e.life);
+    for (const fl of this.floaters) fl.t += dt;
+    this.floaters = this.floaters.filter((fl) => fl.t < 1.6);
+
+    this._hintT += dt;
+    if (this._hintT > 0.25) {
+      this._hintT = 0;
+      this.updateHint();
+      this.hooks.onMeter?.(this.meters());
+    }
+  }
+
+  // ---------- Tekenen ----------
+  draw() {
+    const { ctx, w, h, R } = this;
+    const o = this.opts;
+    const pan = o.pan;
+    const night = o.night || 0;
+    const st = this.stage;
+    ctx.clearRect(0, 0, w, h);
+
+    // de beek
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, o.water?.[0] || '#3f7f8f');
+    bg.addColorStop(1, o.water?.[1] || '#24505c');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    for (let i = 0; i < 40; i++) {
+      const x = (i * 97.3) % w; const y = (i * 61.7 + (i % 3) * 23) % h;
+      ctx.fillStyle = i % 2 ? '#2b4e4f' : '#5c7a6f';
+      ctx.beginPath(); ctx.ellipse(x, y, 6 + (i % 5) * 3, 4 + (i % 4) * 2, i, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 0.18;
+    ctx.strokeStyle = '#d8f1f5';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 14; i++) {
+      const y = ((i * 53 + this.time * 22) % (h + 40)) - 20;
+      ctx.beginPath();
+      for (let x = -10; x <= w + 10; x += 12) {
+        const yy = y + Math.sin(x * 0.03 + this.time * 1.5 + i) * 4;
+        if (x === -10) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    if (st === 'sieve' || st === 'stones') this.drawSieve();
+    else this.drawPan(pan, st);
+
+    // vliegende stenen, wortels, spatjes
+    for (const s of [...this.stones, ...this.pebbles]) {
+      if (!s.out) continue;
+      ctx.save(); ctx.translate(s.out.x, s.out.y); ctx.rotate(s.rot + s.out.t * 8);
+      ctx.fillStyle = s.c; poly(ctx, s.pts, s.s); ctx.fill(); ctx.restore();
+    }
+    for (const r of this.roots) if (r.out) this.drawRoot(r, r.out.x, r.out.y, r.out.t * 6);
+    for (const e of this.fx) {
+      ctx.globalAlpha = 1 - e.t / e.life;
+      ctx.fillStyle = e.c;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.s, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // gepakte vondsten vliegen naar je flesje
+    for (const fd of [...this.finds, ...(this.sieveFinds || [])]) {
+      if (!fd.taken) continue;
+      const k = Math.min(1, fd.taken.t / 0.6);
+      const e = 1 - Math.pow(1 - k, 3);
+      const x = fd.taken.x + (w - 34 - fd.taken.x) * e;
+      const y = fd.taken.y + (20 - fd.taken.y) * e - Math.sin(k * Math.PI) * 40;
+      if (k < 1) { ctx.globalAlpha = 1 - k * 0.5; this.drawFind(fd, x, y, 1 + (1 - k) * 0.6); ctx.globalAlpha = 1; }
+    }
+    // weggespoelde vondsten drijven weg
+    for (const fd of this.finds) {
+      if (!fd.lost || fd.lost.t > 1.2) continue;
+      ctx.globalAlpha = 1 - fd.lost.t / 1.2;
+      this.drawFind(fd, fd.lost.x + Math.sin(fd.lost.t * 6) * 6, fd.lost.y - fd.lost.t * 60, 1);
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.textAlign = 'center';
+    for (const fl of this.floaters) {
+      const k = fl.t / 1.6;
+      ctx.globalAlpha = 1 - k;
+      ctx.font = `700 ${fl.rare ? 18 : 15}px system-ui, -apple-system, Segoe UI, sans-serif`;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(30,25,15,0.8)';
+      // tekst binnen het beeld houden, ook bij lange namen
+      const half = Math.min(w / 2 - 4, ctx.measureText(fl.text).width / 2 + 6);
+      const fx = clamp(fl.x, half, w - half);
+      ctx.strokeText(fl.text, fx, fl.y - k * 40);
+      ctx.fillStyle = fl.lost ? '#cfe3ea' : fl.rare ? '#ffe17a' : '#fff6d8';
+      ctx.fillText(fl.text, fx, fl.y - k * 40);
+    }
+    ctx.globalAlpha = 1;
+
+    if (night > 0) { ctx.fillStyle = `rgba(15,25,60,${night * 0.38})`; ctx.fillRect(0, 0, w, h); }
+    if (st === 'empty') {
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.font = '600 15px system-ui, -apple-system, Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(t('pan.empty'), this.cx, this.cy + 5);
+    }
+  }
+
+  drawSieve() {
+    const { ctx, R } = this;
+    const x = this.pcx; const y = this.pcy;
+    // emmer eronder
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.ellipse(x + 8, y + 14, R * 1.08, R * 1.05, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#5d6b73';
+    ctx.beginPath(); ctx.arc(x, y + 6, R * 1.0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#26333a';
+    ctx.beginPath(); ctx.arc(x, y + 6, R * 0.92, 0, TAU); ctx.fill();
+    // houten rand
+    ctx.lineWidth = R * 0.1;
+    ctx.strokeStyle = '#b07d48';
+    ctx.beginPath(); ctx.arc(x, y, R * 0.97, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#8a5d30';
+    ctx.beginPath(); ctx.arc(x, y, R * 1.02, 0, TAU); ctx.stroke();
+    // gaas
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, R * 0.92, 0, TAU); ctx.clip();
+    ctx.strokeStyle = 'rgba(190,200,205,0.55)';
+    ctx.lineWidth = 1;
+    const step = Math.max(6, R / 14);
+    for (let i = -R; i <= R; i += step) {
+      ctx.beginPath(); ctx.moveTo(x + i, y - R); ctx.lineTo(x + i, y + R); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - R, y + i); ctx.lineTo(x + R, y + i); ctx.stroke();
+    }
+    // grind (vallend grind krimpt en verdwijnt door het gaas)
+    for (const g of this.grains) {
+      const k = g.fall === null ? 1 : 1 - g.fall / 0.35;
+      if (k <= 0) continue;
+      const [gx, gy] = this.toScreen(g.x, g.y);
+      ctx.globalAlpha = k;
+      ctx.fillStyle = g.c;
+      ctx.fillRect(gx - (g.s * k) / 2, gy - (g.s * k) / 2 + (1 - k) * 6, g.s * k, g.s * k);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    for (const s of this.stones) {
+      if (s.out) continue;
+      const [sx, sy] = this.toScreen(s.x, s.y);
+      this.drawStone(s, sx, sy);
+    }
+    // een bijzondere vondst in de zeef zit onder de modder en lijkt op een steen
+    for (const fd of this.sieveFinds || []) {
+      if (fd.taken) continue;
+      if (!fd.mud) fd.mud = { pts: shapePoints(10, 0.15), rot: Math.random() * TAU, s: fd.s * 1.5, c: '#86705a' };
+      const [fx, fy] = this.toScreen(fd.x, fd.y);
+      this.drawStone(fd.mud, fx, fy);
+    }
+  }
+
+  drawStone(s, x, y) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(s.rot);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; poly(ctx, s.pts, s.s, 2, 3); ctx.fill();
+    ctx.fillStyle = s.c; poly(ctx, s.pts, s.s); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.beginPath(); ctx.ellipse(-s.s * 0.3, -s.s * 0.35, s.s * 0.35, s.s * 0.2, -0.5, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  drawRoot(r, x, y, rot = 0) {
+    const { ctx, R } = this;
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(r.a + rot);
+    ctx.strokeStyle = '#5b3d22'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    const L = r.len * R;
+    ctx.beginPath(); ctx.moveTo(-L / 2, 0);
+    r.bends.forEach((b, i) => ctx.lineTo(-L / 2 + ((i + 1) * L) / 4, b * 14));
+    ctx.lineTo(L / 2, 0);
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(L * 0.15, 12); ctx.moveTo(-L * 0.2, 0); ctx.lineTo(-L * 0.3, -10); ctx.stroke();
+    ctx.restore();
+  }
+
+  drawPan(pan, st) {
+    const { ctx, R } = this;
+    const x = this.pcx; const y = this.pcy; const sy = this.sy;
+    const T = this.tilt;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(x + 6, y + 12 + T * R * 0.15, R * 1.12, R * 1.1 * sy, 0, 0, TAU); ctx.fill();
+
+    const rim = ctx.createRadialGradient(x - R * 0.4, y - R * 0.5, R * 0.2, x, y, R * 1.12);
+    rim.addColorStop(0, shade(pan.rim, 40)); rim.addColorStop(1, pan.rim);
+    ctx.fillStyle = rim;
+    ctx.beginPath(); ctx.ellipse(x, y, R * 1.1, R * 1.1 * sy, 0, 0, TAU); ctx.fill();
+    const bowl = ctx.createRadialGradient(x - R * 0.25, y - R * 0.3, R * 0.05, x, y, R);
+    bowl.addColorStop(0, pan.bowl[0]); bowl.addColorStop(1, pan.bowl[1]);
+    ctx.fillStyle = bowl;
+    ctx.beginPath(); ctx.ellipse(x, y, R, R * sy, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 2;
+    for (const k of [0.35, 0.62, 0.86]) { ctx.beginPath(); ctx.ellipse(x, y, R * k, R * k * sy, 0, 0, TAU); ctx.stroke(); }
+    if (pan.riffles) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.lineWidth = 3;
+      for (const k of [0.7, 0.78, 0.86]) { ctx.beginPath(); ctx.ellipse(x, y, R * k, R * k * sy, 0, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+    }
+
+    // alles in de pan, van onder naar boven
+    // Vondsten blijven onzichtbaar onder water en zand; pas als de pan is opgetild en het zwarte
+    // zand opzij is gedraaid komen ze tevoorschijn.
+    if (st === 'reveal') {
+      for (const fd of this.finds) {
+        if (fd.taken || fd.lost || fd.exposure < 0.3) continue;
+        const [px, py] = this.toScreen(fd.x, fd.y);
+        ctx.globalAlpha = clamp((fd.exposure - 0.3) / 0.4, 0, 1);
+        this.drawFind(fd, px, py, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+    const items = [];
+    for (const g of this.grains) items.push(g);
+    for (const p of this.pebbles) if (!p.out) items.push(p);
+    if (st !== 'reveal') items.sort((a, b) => a.z - b.z);
+    for (const it of items) {
+      const [px, py] = this.toScreen(it.x, it.y);
+      if (it.pts) this.drawStone(it, px, py);
+      else {
+        ctx.globalAlpha = Math.max(0, it.a);
+        const dz = st === 'reveal' ? 0 : (1 - it.z) * 45;
+        ctx.fillStyle = dz ? shadeRgb(it.c, -dz) : it.c;
+        ctx.fillRect(px - it.s / 2, py - (it.s * sy) / 2, it.s, it.s * sy);
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // glinsters
+    if (st === 'reveal') {
+      const loupe = this.opts.loupe;
+      for (const fd of this.finds) {
+        if (fd.taken || fd.lost) continue;
+        // met de loep zie je een vonkje zodra het zwarte zand een beetje opzij ligt
+        if (!(fd.exposure > 0.7 || (loupe && fd.exposure > 0.35))) continue;
+        const [px, py] = this.toScreen(fd.x, fd.y);
+        const tw = (Math.sin(this.time * 4 + fd.glint) + 1) / 2;
+        const strength = fd.exposure > 0.7 ? 0.9 : 0.4;
+        star(ctx, px + fd.s * 0.4, py - fd.s * 0.4, (4 + fd.s * 0.9) * (0.5 + tw * 0.7), `rgba(255,250,220,${strength * (0.4 + tw * 0.6)})`);
+      }
+    }
+
+    // klei en wortels
+    if (st === 'soak') {
+      for (const l of this.lumps) {
+        if (l.hp <= 0) continue;
+        const [lx, ly] = this.toScreen(l.x, l.y);
+        const sc = (0.55 + 0.15 * l.hp) * (1 + l.hit * 0.6);
+        ctx.save(); ctx.translate(lx, ly);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'; poly(ctx, l.pts, l.s * sc, 2, 3); ctx.fill();
+        ctx.fillStyle = '#7c5a3c'; poly(ctx, l.pts, l.s * sc); ctx.fill();
+        ctx.fillStyle = '#946d4a'; ctx.beginPath(); ctx.ellipse(-l.s * 0.25 * sc, -l.s * 0.3 * sc, l.s * 0.35 * sc, l.s * 0.2 * sc, -0.4, 0, TAU); ctx.fill();
+        for (let i = 0; i < 3 - l.hp; i++) { ctx.strokeStyle = '#4f3622'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-l.s * 0.4 * sc, (i - 1) * 4); ctx.lineTo(l.s * 0.3 * sc, (i - 1) * 4 + 3); ctx.stroke(); }
+        ctx.restore();
+      }
+      for (const r of this.roots) {
+        if (r.out) continue;
+        const [rx, ry] = this.toScreen(r.x, r.y);
+        this.drawRoot(r, rx, ry);
+      }
+    }
+
+    // water in de pan
+    if (st !== 'empty') {
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(x, y, R * 0.99, R * 0.99 * sy, 0, 0, TAU); ctx.clip();
+      const clay = st === 'soak' ? this.lumps.filter((l) => l.hp > 0).length / Math.max(1, this.lumps.length) : 0;
+      let wa = st === 'reveal' ? 0.1 : 0.26;
+      ctx.fillStyle = clay > 0 ? `rgba(120,90,60,${0.25 + clay * 0.3})` : `rgba(110,170,190,${wa})`;
+      ctx.fillRect(x - R, y - R, R * 2, R * 2);
+      // bij kantelen stroomt het water naar de voorrand (boven) en over de rand
+      if (T > 0.05) {
+        const lineY = y - R * sy + R * 2 * sy * (0.75 - T * 0.55);
+        const grad = ctx.createLinearGradient(0, y - R * sy, 0, lineY);
+        grad.addColorStop(0, `rgba(80,150,180,${0.25 + T * 0.4})`);
+        grad.addColorStop(1, 'rgba(80,150,180,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x - R, y - R * sy, R * 2, lineY - (y - R * sy));
+        ctx.strokeStyle = `rgba(230,248,255,${0.2 + T * 0.4})`;
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+          const yy = lineY - ((this.time * 60 * (0.5 + T) + i * 18) % Math.max(20, lineY - (y - R * sy)));
+          ctx.beginPath(); ctx.moveTo(x - R * 0.7, yy); ctx.quadraticCurveTo(x, yy - 6, x + R * 0.7, yy); ctx.stroke();
+        }
+      }
+      ctx.strokeStyle = 'rgba(235,250,255,0.25)'; ctx.lineWidth = 3;
+      for (let i = 0; i < 3; i++) {
+        const a = this.swirlAngle + this.time * 0.3 + i * 2.1;
+        ctx.beginPath(); ctx.ellipse(x, y, R * (0.55 + i * 0.15), R * (0.55 + i * 0.15) * sy, 0, a, a + 0.9); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // de voorrand in het beekwater
+    if (T > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.7, T * 0.8);
+      ctx.strokeStyle = '#cdeef7'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(x, y, R * 1.12, R * 1.12 * sy, 0, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
+      ctx.restore();
+    }
+
+    this.drawMitten(x - R * 1.08, y + R * 0.12 * sy, -1);
+    this.drawMitten(x + R * 1.08, y + R * 0.12 * sy, 1);
+  }
+
+  drawMitten(x, y, side) {
+    const { ctx, R } = this;
+    const s = R / 150;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(side * s, s);
+    ctx.rotate(-this.tilt * 0.3 * side);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(6, 8, 30, 40, 0.3, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#f3efe6';
+    ctx.beginPath(); ctx.ellipse(0, 0, 28, 38, 0.3, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-20, -22, 10, 15, -0.4, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#c8202f'; ctx.fillRect(-4, 22, 34, 7);
+    ctx.fillStyle = '#2a6db5'; ctx.fillRect(-4, 29, 34, 4);
+    ctx.fillStyle = '#e7b416';
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-2 + i * 9, 10, 2.5, 0, TAU); ctx.fill(); }
+    ctx.restore();
+  }
+
+  drawFind(f, x, y, scale) {
+    const { ctx } = this;
+    const info = FINDS[f.type];
+    const s = f.s * scale;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(f.rot);
+    if (f.type === 'coin') {
+      ctx.fillStyle = '#7a4a22'; ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fill();
+      ctx.fillStyle = info.color; ctx.beginPath(); ctx.arc(0, 0, s * 0.85, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(80,40,10,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, s * 0.55, 0, TAU); ctx.stroke();
+    } else if (f.type === 'bead') {
+      ctx.fillStyle = info.color; ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#f0d070'; ctx.fillRect(-s, -s * 0.18, s * 2, s * 0.36);
+      ctx.fillStyle = '#1c1a18'; ctx.beginPath(); ctx.arc(0, 0, s * 0.28, 0, TAU); ctx.fill();
+    } else if (f.type === 'fossil') {
+      ctx.fillStyle = info.color; ctx.beginPath(); ctx.ellipse(0, 0, s * 1.4, s * 0.55, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#6f6252'; ctx.lineWidth = 1;
+      for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * s * 0.35, -s * 0.45); ctx.lineTo(i * s * 0.35, s * 0.45); ctx.stroke(); }
+    } else {
+      ctx.fillStyle = shade(info.color, -45); poly(ctx, f.pts, s, 1, 1.5); ctx.fill();
+      ctx.fillStyle = info.color; poly(ctx, f.pts, s); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,240,0.55)';
+      ctx.beginPath(); ctx.ellipse(-s * 0.25, -s * 0.3, s * 0.35, s * 0.18, -0.6, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function poly(ctx, pts, s, ox = 0, oy = 0) {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * s + ox, y * s + oy) : ctx.moveTo(x * s + ox, y * s + oy)));
+  ctx.closePath();
+}
+
+function star(ctx, x, y, r, c) {
+  ctx.save();
+  ctx.fillStyle = c;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.fill();
+  ctx.restore();
+}
+
+function shade(h, amt) {
+  const n = parseInt(h.slice(1), 16);
+  const r = clamp(((n >> 16) & 255) + amt, 0, 255); const g = clamp(((n >> 8) & 255) + amt, 0, 255); const b = clamp((n & 255) + amt, 0, 255);
+  return `rgb(${r},${g},${b})`;
+}
+
+const _shadeCache = new Map();
+function shadeRgb(hex, amt) {
+  const key = hex + Math.round(amt / 5);
+  let v = _shadeCache.get(key);
+  if (!v) { v = hex.startsWith('#') ? shade(hex, Math.round(amt / 5) * 5) : hex; _shadeCache.set(key, v); }
+  return v;
+}

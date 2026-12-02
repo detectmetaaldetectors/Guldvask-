@@ -1,12 +1,28 @@
 <!doctype html>
-<html lang="sv">
+<html lang="nl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d3b2f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Guldbäcken" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="description" content="Lilla Guldbäcken – een rustig goudzoekspel in Zweden. Speel in het Nederlands, Svenska of English." />
+  <meta property="og:title" content="Lilla Guldbäcken" />
+  <meta property="og:description" content="Een rustig goudzoekspel in Zweden · Ett lugnt guldvaskningsspel i Sverige · A cosy gold panning game in Sweden" />
+  <meta property="og:image" content="./icon-512.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <title>Lilla Guldbäcken</title>
+  <style>html,body{background:#10231b;margin:0}</style>
 </head>
 <body>
-  <h1>Lilla Guldbäcken</h1>
-  <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Placeholder tot de echte broncode is toegevoegd.</p>
+  <div id="app"></div>
+  <noscript><p style="color:#f6efe2;font-family:system-ui;padding:24px">Zet JavaScript aan om Lilla Guldbäcken te spelen.</p></noscript>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>
