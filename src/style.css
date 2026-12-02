@@ -673,3 +673,12 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .title .btn.primary.big { padding: 18px; font-size: 22px; }
   .title .muted { margin-top: 18px; font-size: 16px; }
 }
+/* bewegende WebGL-laag (diepte, licht, water, dag en nacht) */
+.ts-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .6s ease; }
+.title-scene.gl .ts-gl { opacity: 1; }
+.title-scene.gl svg .ts-rays, .title-scene.gl svg .ts-glints, .title-scene.gl svg .ts-sparkles { display: none; }
+.ts-demo {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 4;
+  padding: 4px 12px; border-radius: 999px; font: 800 12px "Nunito", var(--font);
+  color: #fbeed2; background: rgba(30, 18, 8, .6); pointer-events: none;
+}

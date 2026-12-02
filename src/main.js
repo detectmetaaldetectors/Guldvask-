@@ -5,6 +5,7 @@ import { FINDS, FIND_ORDER, LOCATIONS, LOCATION_ORDER, PANS, PAN_ORDER, TOOLS, F
 import { Pan } from './pan.js';
 import { locationScene, villageScene, roomScene, findIcon, nightAmount } from './scenes.js';
 import { titleScene, preloadTitleScene } from './titlescene.js';
+import { startTitleFx } from './titlefx.js';
 import * as audio from './audio.js';
 import { t, LANGS, getLang, setLang, locale, onLangChange, applyDocument, hasSavedLang } from './i18n.js';
 
@@ -598,6 +599,8 @@ function modal(html, after) {
 // ---------- Beginscherm ----------
 let titleOpen = true;
 let sceneReady = false;
+let stopTitleFx = null;
+const DEMO = new URLSearchParams(location.search).has('demo');
 preloadTitleScene().then(() => {
   sceneReady = true;
   document.querySelector('#title .title-scene')?.classList.add('ready');
@@ -616,8 +619,18 @@ function renderTitle() {
       <p class="muted small">${t('title.tagline')}</p>
     </div>
     <footer class="title-foot">${t('title.foot')}</footer>`;
+  stopTitleFx?.();
+  const phase = DEMO ? Object.assign(document.createElement('div'), { className: 'ts-demo' }) : null;
+  if (phase) el.querySelector('.title-scene').appendChild(phase);
+  stopTitleFx = startTitleFx(el.querySelector('.title-scene'), {
+    t: state.t,
+    demo: DEMO,
+    onPhase: phase && ((tt) => { phase.textContent = tt > 0.86 ? 'Demo · nacht' : tt > 0.64 ? 'Demo · avond' : 'Demo · dag'; }),
+  });
   bindLangPicker($('#lang-title'));
   $('#b-play').onclick = () => {
+    stopTitleFx?.();
+    stopTitleFx = null;
     audio.unlock();
     if (!hasSavedLang()) setLang(getLang());
     titleOpen = false;
