@@ -16,7 +16,8 @@ function serviceWorker() {
         for (const f of readdirSync(dir)) {
           const p = join(dir, f);
           if (statSync(p).isDirectory()) walk(p, `${base}${f}/`);
-          else if (!f.startsWith('_') && f !== 'sw.js') files.add(base + f);
+          // app-iconen haalt de telefoon alleen op bij installeren: niet in de offline-cache
+          else if (!f.startsWith('_') && f !== 'sw.js' && !/^(icon-|apple-touch-icon)/.test(f)) files.add(base + f);
         }
       };
       walk('public');
