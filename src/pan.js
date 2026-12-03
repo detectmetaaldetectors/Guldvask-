@@ -953,7 +953,11 @@ export class Pan {
     ctx.rotate(-this.tilt * 0.3 * side);
     const img = artImage(MITTENS[this.opts.location?.key] || 'mitten-1');
     if (img) {
-      // gebreide want (rechterhand; links gespiegeld door scale hierboven)
+      // De tekening is een linkerwant (rugzijde). Spiegelen langs de as vingers→boord
+      // maakt er een rechterwant van: vingers en boord blijven waar ze zijn, de duim
+      // wisselt van kant. Links spiegelt de scale hierboven hem weer naar een linkerwant.
+      const AX = 0.88;
+      ctx.rotate(AX); ctx.scale(1, -1); ctx.rotate(-AX);
       const h = 100; const w = (img.naturalWidth / img.naturalHeight) * h;
       ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(10, 12, w * 0.42, h * 0.44, -0.5, 0, TAU); ctx.fill();
       ctx.drawImage(img, -w / 2 + 4, -h / 2 + 2, w, h);
