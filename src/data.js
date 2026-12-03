@@ -50,6 +50,7 @@ export const PANS = {
 };
 
 export const PAN_ORDER = ['tin', 'copper', 'riffle', 'master'];
+for (const k of PAN_ORDER) PANS[k].key = k;
 
 export const TOOLS = {
   sieve: { sv: 'stort såll', price: 150 },

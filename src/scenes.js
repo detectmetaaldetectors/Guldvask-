@@ -1,4 +1,7 @@
-// Getekende Zweedse landschappen, het dorp en de stuga (allemaal SVG, geen plaatjes nodig).
+// Zweedse landschappen, het dorp en de stuga. Waar een geschilderd plaatje is, wordt dat gebruikt
+// (met licht voor ochtend, avond en nacht eroverheen); anders tekenen we het nog in SVG.
+import { art, findImg } from './art.js';
+import { lightFor } from './titlefx.js';
 
 const SKY = [
   [0.0, '#f3a97f', '#fde0c2'],
@@ -78,27 +81,6 @@ export function stuga(x, y, s = 1, color = '#9b2a22', lit = 0) {
   </g>`;
 }
 
-export function cat(x, y, s = 1, sleeping = false) {
-  if (sleeping) {
-    return `<g transform="translate(${x},${y}) scale(${s})">
-      <ellipse cx="0" cy="0" rx="13" ry="7.5" fill="#d07a2e"/>
-      <path d="M-11 2 q-6 -2 -2 -8" stroke="#d07a2e" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-      <circle cx="9" cy="-3" r="6" fill="#d98a3d"/>
-      <polygon points="5,-7 7,-13 10,-8" fill="#d98a3d"/><polygon points="10,-8 14,-12 14,-6" fill="#d98a3d"/>
-      <path d="M6 -3 q1.5 1 3 0 M10.5 -3 q1.5 1 3 0" stroke="#4a2c14" stroke-width=".9" fill="none"/>
-      <path d="M-6 -3 q3 -2 6 0 M-2 -5 q3 -2 6 0" stroke="#b5631f" stroke-width="1" fill="none"/>
-    </g>`;
-  }
-  return `<g transform="translate(${x},${y}) scale(${s})">
-    <path d="M7 0 q12 -2 9 -14" stroke="#d07a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <ellipse cx="0" cy="-6" rx="8" ry="9" fill="#d07a2e"/>
-    <circle cx="0" cy="-17" r="6.5" fill="#d98a3d"/>
-    <polygon points="-6,-20 -5,-27 -1,-22" fill="#d98a3d"/><polygon points="1,-22 5,-27 6,-20" fill="#d98a3d"/>
-    <circle cx="-2.3" cy="-17.5" r="1" fill="#2a1a0c"/><circle cx="2.3" cy="-17.5" r="1" fill="#2a1a0c"/>
-    <path d="M-3 -6 q3 -2 6 0 M-3 -2 q3 -2 6 0" stroke="#b5631f" stroke-width="1" fill="none"/>
-  </g>`;
-}
-
 function stars(n, seed, alpha) {
   const r = rng(seed);
   let s = '';
@@ -114,10 +96,56 @@ function aurora(alpha, u) {
   </g>`;
 }
 
+/* ---- geschilderde plekken ---- */
+// view: welk stuk van het (900x900) schilderij in de strook past, zonder de pan in het water.
+// win: verlichte ramen voor de avond. cat: plek van Kanelbulle (onderkant midden, hoogte).
+const PAINTED = {
+  adelfors: { img: 'loc-adelfors', view: [0, 0, 900, 280], win: [[568, 100, 9], [655, 155, 11]], cat: [628, 252, 64] },
+  falun: { img: 'loc-falun', view: [0, 0, 900, 330], win: [[175, 135, 8], [225, 135, 8], [300, 96, 9], [300, 136, 9], [360, 136, 8], [405, 140, 8], [612, 125, 9], [705, 185, 9]], cat: [668, 306, 62] },
+  lannavaara: { img: 'loc-lannavaara', view: [0, 0, 900, 360], win: [[505, 140, 11]], aurora: true, cat: [655, 330, 66] },
+  village: { img: 'loc-village', view: [0, 170, 900, 300], win: [[295, 383, 9], [377, 315, 7], [527, 316, 7], [585, 357, 8], [668, 248, 8], [735, 268, 8]] },
+};
+
+const smooth01 = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+function paintedScene(key, t, catSvg) {
+  const P = PAINTED[key];
+  const u = ++uid;
+  const [x, y, w, h] = P.view;
+  const { night, dusk } = lightFor(t);
+  const dawn = 1 - smooth01(0.03, 0.16, t);
+  let s = `<svg viewBox="${x} ${y} ${w} ${h}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs><radialGradient id="pw${u}"><stop offset="0" stop-color="#ffe2a0"/><stop offset=".35" stop-color="#ffb851" stop-opacity=".8"/><stop offset="1" stop-color="#ff9a30" stop-opacity="0"/></radialGradient>
+  <linearGradient id="pa${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5df0a0" stop-opacity="0"/><stop offset=".45" stop-color="#5df0a0" stop-opacity=".55"/><stop offset="1" stop-color="#9c7cff" stop-opacity="0"/></linearGradient>
+  <filter id="pb${u}" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="16"/></filter></defs>
+  <image href="${art(P.img)}" width="900" height="900"/>`;
+  const box = `x="${x}" y="${y}" width="${w}" height="${h}"`;
+  if (dawn > 0.01) s += `<rect ${box} fill="#ffb98a" opacity="${(dawn * 0.35).toFixed(3)}" style="mix-blend-mode:multiply"/>`;
+  if (dusk > 0.01) s += `<rect ${box} fill="#ff9f68" opacity="${(dusk * 0.55).toFixed(3)}" style="mix-blend-mode:multiply"/>`;
+  if (night > 0.01) {
+    s += `<rect ${box} fill="#34407e" opacity="${(night * 0.85).toFixed(3)}" style="mix-blend-mode:multiply"/>`;
+    s += `<rect ${box} fill="#0b1238" opacity="${(night * 0.3).toFixed(3)}"/>`;
+    if (P.aurora) s += `<path d="M${x - 20} ${y + 70} C${x + 200} ${y - 10} ${x + 420} ${y + 120} ${x + 640} ${y + 30} S${x + 880} ${y + 10} ${x + w + 20} ${y + 60} L${x + w + 20} ${y + 150} C${x + 700} ${y + 90} ${x + 500} ${y + 190} ${x + 260} ${y + 120} S${x + 60} ${y + 110} ${x - 20} ${y + 170}Z" fill="url(#pa${u})" filter="url(#pb${u})" opacity="${(night * 0.75).toFixed(3)}" style="mix-blend-mode:screen"/>`;
+  }
+  const lit = Math.max(night, dusk * 0.6);
+  if (lit > 0.05) {
+    for (const [wx, wy, r] of P.win) s += `<circle cx="${wx}" cy="${wy}" r="${r * 2}" fill="url(#pw${u})" opacity="${(lit * 0.85).toFixed(3)}" style="mix-blend-mode:screen"/><rect x="${wx - r * 0.6}" y="${wy - r * 0.6}" width="${r * 1.2}" height="${r * 1.2}" fill="#ffd77a" opacity="${(lit * 0.9).toFixed(3)}"/>`;
+  }
+  if (P.cat && catSvg) s += catSvg(P.cat, night);
+  return s + '</svg>';
+}
+
+/** Kanelbulle als geschilderd plaatje: (onderkant-midden x, y, hoogte). */
+function catImage([cx, by, h], night = 0) {
+  const w = h * 150 / 256;
+  return `<g class="scene-cat" data-cat="1"><ellipse cx="${cx}" cy="${by - 2}" rx="${w * 0.55}" ry="${h * 0.07}" fill="#000" opacity=".25"/><image href="${art('cat')}" x="${cx - w / 2}" y="${by - h}" width="${w}" height="${h}"${night ? ` style="filter:brightness(${(1 - night * 0.45).toFixed(2)})"` : ''}/></g>`;
+}
+
 /** Landschap boven de pan, per plek en tijdstip. */
 let uid = 0;
 
 export function locationScene(locKey, scene, t) {
+  if (PAINTED[locKey]) return paintedScene(locKey, t, catImage);
   const u = ++uid;
   const [top, bottom] = skyColors(t);
   const night = nightAmount(t);
@@ -166,7 +194,7 @@ export function locationScene(locKey, scene, t) {
   s += `<path d="M0 134 Q100 128 200 134 T400 132 L400 170 L0 170Z" fill="url(#riv${u})"/>`;
   for (let i = 0; i < 7; i++) s += `<path d="M${r() * 380} ${142 + r() * 24} q10 -3 20 0" stroke="#cfeaf2" stroke-width="1.4" fill="none" opacity=".55"/>`;
   s += `<ellipse cx="350" cy="140" rx="20" ry="7" fill="#7b7f7a"/><ellipse cx="346" cy="137" rx="14" ry="4" fill="#9a9e98"/>`;
-  s += `<g class="scene-cat" data-cat="1">${cat(352, 136, 0.9)}</g>`;
+  s += catImage([352, 139, 30]);
   if (night > 0) s += `<rect width="400" height="170" fill="#0b1238" opacity="${night * 0.35}"/>`;
   s += '</svg>';
   return s;
@@ -174,6 +202,7 @@ export function locationScene(locKey, scene, t) {
 
 /** Het dorp met de winkeltjes. */
 export function villageScene(t) {
+  if (PAINTED.village) return paintedScene('village', t);
   const u = ++uid;
   const [top, bottom] = skyColors(t);
   const night = nightAmount(t);
@@ -197,23 +226,42 @@ export function villageScene(t) {
 }
 
 /** De kamer in de stuga. owned = Set met meubel-id's. */
+// Geschilderde meubels: [x, y, breedte, hoogte] in de kamer (360 x 300).
+const FURN_SPOT = {
+  rug: [96, 214, 168, 100],
+  stove: [2, 70, 104, 156],
+  books: [226, 118, 84, 104],
+  shelf: [236, 62, 78, 52],
+  dalahorse: [280, 44, 30, 32],
+  clock: [304, 70, 54, 152],
+  table: [128, 182, 104, 86],
+  bed: [248, 190, 110, 100],
+  catbed: [4, 228, 74, 68],
+};
+
+function sprite(name, [x, y, w, h], extra = '') {
+  return `<image href="${art(name)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax meet"${extra}/>`;
+}
+
 export function roomScene(owned, t, label) {
   const has = (k) => owned.has(k);
   const [top, bottom] = skyColors(t);
   const night = nightAmount(t);
   const warm = has('lamp') || has('advent') || has('stove');
-  const wall = has('wallpaper') ? '#efe2c8' : '#c9a676';
   let s = `<svg viewBox="0 0 360 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${label || ''}">
   <defs>
     <linearGradient id="win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>
     <pattern id="flowers" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#efe2c8"/><circle cx="6" cy="6" r="2.2" fill="#d58c8c"/><circle cx="18" cy="18" r="2.2" fill="#8fb0c8"/><path d="M6 8 v5 M18 20 v4 M18 0 v2" stroke="#7d9a6a" stroke-width="1"/></pattern>
+    <pattern id="woodwall" width="150" height="150" patternUnits="userSpaceOnUse"><image href="${art('wood')}" width="150" height="150"/></pattern>
+    <pattern id="woodfloor" width="120" height="120" patternUnits="userSpaceOnUse" patternTransform="translate(0 220)"><image href="${art('wood')}" width="120" height="120"/></pattern>
     <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd98a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="floorshade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a160a" stop-opacity=".45"/><stop offset="1" stop-color="#2a160a" stop-opacity=".1"/></linearGradient>
+    <linearGradient id="wallshade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2410" stop-opacity=".28"/><stop offset=".7" stop-color="#3a2410" stop-opacity="0"/><stop offset="1" stop-color="#3a2410" stop-opacity=".18"/></linearGradient>
   </defs>
-  <rect width="360" height="225" fill="${has('wallpaper') ? 'url(#flowers)' : wall}"/>`;
-  if (!has('wallpaper')) for (let i = 0; i < 12; i++) s += `<line x1="${i * 30 + 15}" y1="0" x2="${i * 30 + 15}" y2="225" stroke="#a9875a" stroke-width="1.5" opacity=".6"/>`;
-  s += `<rect y="220" width="360" height="80" fill="#a77b4f"/>`;
-  for (let i = 0; i < 6; i++) s += `<line x1="0" y1="${228 + i * 13}" x2="360" y2="${228 + i * 13}" stroke="#8a6440" stroke-width="1.2"/>`;
-  s += `<rect y="216" width="360" height="7" fill="#f2ece0"/>`;
+  <rect width="360" height="225" fill="${has('wallpaper') ? 'url(#flowers)' : 'url(#woodwall)'}"/>
+  <rect width="360" height="225" fill="url(#wallshade)"/>
+  <rect y="220" width="360" height="80" fill="url(#woodfloor)"/><rect y="220" width="360" height="80" fill="url(#floorshade)"/>
+  <rect y="214" width="360" height="9" fill="#e9dcc3"/><rect y="221" width="360" height="2" fill="#a88a62"/>`;
   // raam
   s += `<rect x="140" y="38" width="84" height="80" fill="#f4efe4"/><rect x="146" y="44" width="72" height="68" fill="url(#win)"/>`;
   s += stars(10, 5, night).replace(/cx="([\d.]+)" cy="([\d.]+)"/g, (m, x, y) => `cx="${146 + (x / 400) * 72}" cy="${44 + (y / 80) * 40}"`);
@@ -226,69 +274,29 @@ export function roomScene(owned, t, label) {
   }
   if (has('advent')) s += `<line x1="182" y1="44" x2="182" y2="56" stroke="#333" stroke-width="1"/><circle cx="182" cy="66" r="22" fill="url(#glow)"/><polygon points="182,55 185,63 193,64 187,69 189,77 182,72 175,77 177,69 171,64 179,63" fill="#ffe7a1" stroke="#f5c15a" stroke-width="1"/>`;
   if (has('plant')) s += `<rect x="198" y="102" width="16" height="14" fill="#b5653e"/><circle cx="200" cy="96" r="6" fill="#4f8a3d"/><circle cx="210" cy="94" r="6" fill="#5b9a46"/><circle cx="204" cy="90" r="5" fill="#d8344a"/><circle cx="212" cy="88" r="4" fill="#e04a5a"/>`;
-  // kachel
-  if (has('stove')) {
-    s += `<g><rect x="18" y="40" width="62" height="180" fill="#f6f4ee"/><rect x="14" y="34" width="70" height="10" fill="#e8e4da"/><path d="M18 44 h62 M18 70 h62 M18 96 h62 M18 122 h62 M18 148 h62 M18 174 h62 M49 44 v176" stroke="#c9d5e4" stroke-width="1.5"/>`;
-    for (let i = 0; i < 6; i++) s += `<circle cx="33" cy="${57 + i * 26}" r="5" fill="none" stroke="#5a7fb0" stroke-width="1.5"/><circle cx="65" cy="${57 + i * 26}" r="5" fill="none" stroke="#5a7fb0" stroke-width="1.5"/>`;
-    s += `<rect x="36" y="150" width="26" height="22" fill="#3a3a3a" rx="2"/><rect x="39" y="154" width="20" height="14" fill="#ff9a3c" opacity=".85"/><rect x="18" y="210" width="62" height="10" fill="#d9d3c5"/></g>`;
+  if (has('painting')) s += `<g transform="translate(-2 -32)"><rect x="244" y="44" width="58" height="44" fill="#b8892e"/><rect x="248" y="48" width="50" height="36" fill="#cfe3ee"/><path d="M248 74 q12 -8 25 -2 t25 -4 v16 h-50z" fill="#5f8a55"/><path d="M262 70 h14 l3 -6 l4 6 v8 h-2 v-5 h-14 v5 h-2z" fill="#5a3a22"/><path d="M276 62 l-3 -5 m3 5 l4 -5 m-6 0 l-2 -2 m8 2 l2 -2" stroke="#5a3a22" stroke-width="1.5"/></g>`;
+  // meubels tegen de muur, van achter naar voor
+  for (const k of ['stove', 'books', 'shelf', 'dalahorse', 'clock']) if (has(k)) s += sprite('furn-' + k, FURN_SPOT[k]);
+  if (has('rug')) s += sprite('furn-rug', FURN_SPOT.rug, ' preserveAspectRatio="none"');
+  if (has('lamp')) {
+    const [lx, ly] = has('table') ? [180, 194] : [118, 268];
+    s += `<circle cx="${lx}" cy="${ly - 20}" r="44" fill="url(#glow)"/>`;
+    if (!has('table')) s += sprite('furn-lamp', [lx - 12, ly - 38, 24, 38]);
   }
-  if (has('books')) {
-    s += `<g><rect x="90" y="96" width="42" height="122" fill="#7a5233"/><rect x="94" y="100" width="34" height="114" fill="#5c3c24"/>`;
-    const cols = ['#a8473a', '#3d6b8f', '#d1a23a', '#4f7a43', '#8d5bc1', '#c46a35'];
-    for (let sh = 0; sh < 4; sh++) {
-      s += `<rect x="94" y="${126 + sh * 28}" width="34" height="3" fill="#7a5233"/>`;
-      for (let b = 0; b < 5; b++) s += `<rect x="${96 + b * 6.3}" y="${106 + sh * 28 - (b % 2) * 3}" width="5" height="${20 + (b % 2) * 3}" fill="${cols[(b + sh) % 6]}"/>`;
-    }
-    s += `</g>`;
-  }
-  if (has('painting')) s += `<g><rect x="244" y="44" width="58" height="44" fill="#b8892e"/><rect x="248" y="48" width="50" height="36" fill="#cfe3ee"/><path d="M248 74 q12 -8 25 -2 t25 -4 v16 h-50z" fill="#5f8a55"/><path d="M262 70 h14 l3 -6 l4 6 v8 h-2 v-5 h-14 v5 h-2z" fill="#5a3a22"/><path d="M276 62 l-3 -5 m3 5 l4 -5 m-6 0 l-2 -2 m8 2 l2 -2" stroke="#5a3a22" stroke-width="1.5"/></g>`;
-  if (has('shelf')) {
-    s += `<g><rect x="244" y="108" width="62" height="5" fill="#7a5233"/><path d="M250 113 l6 8 M300 113 l-6 8" stroke="#7a5233" stroke-width="2"/>
-      <rect x="250" y="94" width="10" height="14" fill="#e9e2d0"/><rect x="250" y="92" width="10" height="3" fill="#c8202f"/><rect x="264" y="98" width="9" height="10" fill="#3d6b8f"/><rect x="277" y="90" width="11" height="18" fill="#d1a23a"/></g>`;
-  }
-  if (has('dalahorse')) s += `<g transform="translate(292,84)"><path d="M0 24 v-8 l2 -6 h10 l3 -5 l4 -1 l-1 5 l-3 3 v12 h-3 v-6 h-8 v6z" fill="#c8202f"/><path d="M4 14 q3 -2 6 0" stroke="#f0d070" stroke-width="1.2" fill="none"/><circle cx="16" cy="7" r=".8" fill="#fff"/></g>`;
-  if (has('clock')) {
-    s += `<g><path d="M316 56 q16 -18 32 0 v20 q-4 30 4 60 q-10 50 -2 80 h-32 q8 -30 -2 -80 q8 -30 4 -60z" fill="#7d9bb5"/><path d="M316 56 q16 -18 32 0" fill="none" stroke="#d1a23a" stroke-width="2"/>
-      <circle cx="332" cy="66" r="11" fill="#f5efe0" stroke="#d1a23a" stroke-width="2"/><path d="M332 66 v-7 M332 66 l5 3" stroke="#222" stroke-width="1.4"/><circle cx="332" cy="150" r="5" fill="#d1a23a"/><line x1="332" y1="100" x2="332" y2="146" stroke="#d1a23a" stroke-width="1.2"/>
-      <path d="M322 196 q10 -10 20 0" stroke="#c8202f" stroke-width="2" fill="none"/></g>`;
-  }
-  if (has('rug')) {
-    s += `<g><ellipse cx="170" cy="268" rx="110" ry="24" fill="#e9e2d0"/>`;
-    const cols = ['#c8202f', '#3d6b8f', '#d1a23a', '#4f7a43'];
-    for (let i = 0; i < 6; i++) s += `<ellipse cx="170" cy="268" rx="${100 - i * 15}" ry="${21 - i * 3.2}" fill="none" stroke="${cols[i % 4]}" stroke-width="4"/>`;
-    s += `</g>`;
-  }
-  if (has('bed')) {
-    s += `<g><rect x="236" y="186" width="114" height="50" fill="#6b4529"/><rect x="236" y="168" width="10" height="72" fill="#5a3a22"/><rect x="342" y="178" width="10" height="62" fill="#5a3a22"/>
-      <rect x="246" y="180" width="24" height="14" fill="#f4f0ea" rx="5"/><rect x="250" y="190" width="94" height="30" fill="#5f88b8" rx="4"/>`;
-    for (let i = 0; i < 6; i++) s += `<rect x="${252 + i * 15}" y="192" width="12" height="12" fill="${['#c8202f', '#d1a23a', '#f4f0ea'][i % 3]}" opacity=".85"/>`;
-    s += `</g>`;
-  }
+  if (has('chairs')) s += sprite('furn-chairs', [96, 196, 50, 78]);
   if (has('table')) {
-    s += `<g><rect x="126" y="196" width="90" height="8" fill="#c7955c"/><rect x="132" y="204" width="6" height="44" fill="#a77544"/><rect x="204" y="204" width="6" height="44" fill="#a77544"/>
-      <rect x="140" y="188" width="10" height="9" fill="#f4f0ea"/><path d="M150 190 h3 v4 h-3" stroke="#f4f0ea" fill="none"/><circle cx="185" cy="193" r="5" fill="#c46a35"/><circle cx="196" cy="193" r="4" fill="#d98a3d"/></g>`;
+    s += sprite('furn-table', FURN_SPOT.table);
+    if (has('lamp')) s += sprite('furn-lamp', [168, 156, 24, 38]);
   }
-  if (has('chairs')) {
-    s += `<g><rect x="104" y="160" width="6" height="88" fill="#3d6b8f"/><rect x="104" y="208" width="28" height="6" fill="#3d6b8f"/><rect x="126" y="214" width="5" height="34" fill="#3d6b8f"/><path d="M106 168 h8 M106 180 h8 M106 192 h8" stroke="#2f5571" stroke-width="2"/>
-      <rect x="232" y="160" width="6" height="88" fill="#3d6b8f"/><rect x="210" y="208" width="28" height="6" fill="#3d6b8f"/><rect x="211" y="214" width="5" height="34" fill="#3d6b8f"/><path d="M228 168 h8 M228 180 h8 M228 192 h8" stroke="#2f5571" stroke-width="2"/></g>`;
-  }
-  if (has('lamp')) s += `<g><circle cx="152" cy="150" r="40" fill="url(#glow)"/><rect x="150" y="160" width="3" height="30" fill="#2a2a2a"/><rect x="144" y="188" width="15" height="4" fill="#2a2a2a"/><path d="M140 160 l6 -18 h11 l6 18z" fill="#f2d79a"/></g>`;
-  if (has('catbed')) s += `<g><ellipse cx="72" cy="258" rx="34" ry="12" fill="#a0763e"/><ellipse cx="72" cy="254" rx="28" ry="8" fill="#c8202f"/></g>` + cat(72, 250, 1.1, true);
-  else s += cat(70, 262, 1.1, false);
+  if (has('chairs')) s += sprite('furn-chairs', [-264, 196, 50, 78], ' transform="scale(-1 1)"');
+  if (has('bed')) s += sprite('furn-bed', FURN_SPOT.bed);
+  if (has('catbed')) s += sprite('furn-catbed', FURN_SPOT.catbed);
+  else s += `<ellipse cx="56" cy="288" rx="18" ry="4" fill="#000" opacity=".25"/>` + sprite('cat', [38, 236, 36, 54]);
   if (night > 0) s += `<rect width="360" height="300" fill="#0b1238" opacity="${night * (warm ? 0.2 : 0.4)}"/>`;
   if (night > 0 && warm) s += `<rect width="360" height="300" fill="#ffb347" opacity="${night * 0.08}"/>`;
   return s + '</svg>';
 }
 
 export function findIcon(type, info, size = 34) {
-  const c = info.color;
-  let inner;
-  if (type === 'coin') inner = `<circle cx="20" cy="20" r="11" fill="#7a4a22"/><circle cx="20" cy="20" r="9.5" fill="${c}"/><circle cx="20" cy="20" r="6" fill="none" stroke="#7a4a22" stroke-width="1"/>`;
-  else if (type === 'bead') inner = `<circle cx="20" cy="20" r="10" fill="${c}"/><rect x="10" y="18" width="20" height="4" fill="#f0d070"/><circle cx="20" cy="20" r="3" fill="#1c1a18"/>`;
-  else if (type === 'fossil') inner = `<ellipse cx="20" cy="20" rx="14" ry="6" fill="${c}"/><path d="M10 15v10M14 15v10M18 15v10M22 15v10M26 15v10M30 16v8" stroke="#6f6252"/>`;
-  else if (type === 'flake') inner = `<path d="M12 22 l5 -8 l9 -1 l3 6 l-6 7 l-8 1z" fill="${c}" stroke="#a9781c"/>`;
-  else if (type === 'grain') inner = `<path d="M11 21 l4 -8 l10 -2 l5 7 l-4 8 l-10 2z" fill="${c}" stroke="#a9781c" stroke-width="1.5"/><ellipse cx="17" cy="17" rx="3" ry="1.6" fill="#fff6c8"/>`;
-  else if (type === 'nugget') inner = `<path d="M7 22 l3 -9 l8 -5 l10 2 l6 8 l-3 9 l-9 4 l-10 -2z" fill="${c}" stroke="#a9781c" stroke-width="1.5"/><ellipse cx="16" cy="15" rx="4" ry="2" fill="#fff6c8"/><circle cx="25" cy="23" r="1.6" fill="#a9781c"/>`;
-  else inner = `<path d="M11 23 l4 -10 l9 -3 l6 7 l-3 10 l-9 3z" fill="${c}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/><ellipse cx="18" cy="16" rx="3" ry="1.5" fill="rgba(255,255,255,.6)"/>`;
-  return `<svg viewBox="0 0 40 40" width="${size}" height="${size}" aria-hidden="true">${inner}</svg>`;
+  return findImg(type, size);
 }

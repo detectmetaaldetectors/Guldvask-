@@ -2,6 +2,7 @@
 // 1 zeven, 2 onderdompelen en klei losmaken, 3 schudden (het goud zakt), 4 kantelen en spoelen
 // (water en licht zand stromen over de voorrand), 5 rondjes draaien en het goud opzuigen.
 import { FINDS } from './data.js';
+import { artImage } from './art.js';
 import * as audio from './audio.js';
 import { t } from './i18n.js';
 
@@ -798,17 +799,26 @@ export class Pan {
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath(); ctx.ellipse(x + 6, y + 12 + T * R * 0.15, R * 1.12, R * 1.1 * sy, 0, 0, TAU); ctx.fill();
 
-    const rim = ctx.createRadialGradient(x - R * 0.4, y - R * 0.5, R * 0.2, x, y, R * 1.12);
-    rim.addColorStop(0, shade(pan.rim, 40)); rim.addColorStop(1, pan.rim);
-    ctx.fillStyle = rim;
-    ctx.beginPath(); ctx.ellipse(x, y, R * 1.1, R * 1.1 * sy, 0, 0, TAU); ctx.fill();
-    const bowl = ctx.createRadialGradient(x - R * 0.25, y - R * 0.3, R * 0.05, x, y, R);
-    bowl.addColorStop(0, pan.bowl[0]); bowl.addColorStop(1, pan.bowl[1]);
-    ctx.fillStyle = bowl;
-    ctx.beginPath(); ctx.ellipse(x, y, R, R * sy, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 2;
-    for (const k of [0.35, 0.62, 0.86]) { ctx.beginPath(); ctx.ellipse(x, y, R * k, R * k * sy, 0, 0, TAU); ctx.stroke(); }
-    if (pan.riffles) {
+    const img = artImage('pan-' + pan.key);
+    if (img) {
+      // geschilderde pan, platgedrukt als hij gekanteld wordt
+      ctx.save();
+      ctx.translate(x, y); ctx.scale(1, sy);
+      ctx.drawImage(img, -R * 1.12, -R * 1.12, R * 2.24, R * 2.24);
+      ctx.restore();
+    } else {
+      const rim = ctx.createRadialGradient(x - R * 0.4, y - R * 0.5, R * 0.2, x, y, R * 1.12);
+      rim.addColorStop(0, shade(pan.rim, 40)); rim.addColorStop(1, pan.rim);
+      ctx.fillStyle = rim;
+      ctx.beginPath(); ctx.ellipse(x, y, R * 1.1, R * 1.1 * sy, 0, 0, TAU); ctx.fill();
+      const bowl = ctx.createRadialGradient(x - R * 0.25, y - R * 0.3, R * 0.05, x, y, R);
+      bowl.addColorStop(0, pan.bowl[0]); bowl.addColorStop(1, pan.bowl[1]);
+      ctx.fillStyle = bowl;
+      ctx.beginPath(); ctx.ellipse(x, y, R, R * sy, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 2;
+      for (const k of [0.35, 0.62, 0.86]) { ctx.beginPath(); ctx.ellipse(x, y, R * k, R * k * sy, 0, 0, TAU); ctx.stroke(); }
+    }
+    if (pan.riffles && !img) {
       ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.lineWidth = 3;
       for (const k of [0.7, 0.78, 0.86]) { ctx.beginPath(); ctx.ellipse(x, y, R * k, R * k * sy, 0, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
     }
@@ -943,6 +953,15 @@ export class Pan {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(f.rot);
+    const img = artImage('find-' + f.type);
+    if (img) {
+      // geschilderde vondst; even groot als de oude getekende versie
+      const k = (f.type === 'fossil' ? 2.9 : 2.3) * s / Math.max(img.naturalWidth, img.naturalHeight);
+      const w = img.naturalWidth * k; const h = img.naturalHeight * k;
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      ctx.restore();
+      return;
+    }
     if (f.type === 'coin') {
       ctx.fillStyle = '#7a4a22'; ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fill();
       ctx.fillStyle = info.color; ctx.beginPath(); ctx.arc(0, 0, s * 0.85, 0, TAU); ctx.fill();

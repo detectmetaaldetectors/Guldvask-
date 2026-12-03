@@ -4,6 +4,7 @@ import './style.css';
 import { FINDS, FIND_ORDER, LOCATIONS, LOCATION_ORDER, PANS, PAN_ORDER, TOOLS, FURNITURE, MORNING_NOTE_COUNT, goldRate, priceOf } from './data.js';
 import { Pan } from './pan.js';
 import { locationScene, villageScene, roomScene, findIcon, nightAmount } from './scenes.js';
+import { art, hasArt, preloadArt } from './art.js';
 import { titleScene, preloadTitleScene, syncTitleFrame } from './titlescene.js';
 import { startTitleFx } from './titlefx.js';
 import * as audio from './audio.js';
@@ -86,12 +87,13 @@ app.innerHTML = `
 let tab = 'beek';
 let shopTab = 'guldsmed';
 
-const TAB_ICONS = { beek: '🏞️', dorp: '🏘️', stuga: '🏡', rugzak: '🎒' };
+const TABS = ['beek', 'dorp', 'stuga', 'rugzak'];
+preloadArt(['pan-', 'find-']);
 function renderTabs() {
   const nav = $('#tabs');
   nav.setAttribute('aria-label', 'Menu');
-  nav.innerHTML = Object.keys(TAB_ICONS).map((k) => `<button data-tab="${k}" class="${k === tab ? 'active' : ''}" aria-current="${k === tab ? 'page' : 'false'}">
-    <span class="ico" aria-hidden="true">${TAB_ICONS[k]}</span><span class="lbl">${t(`tab.${k}`)}</span>${k === 'rugzak' ? '<b class="badge" id="badge" hidden></b>' : ''}</button>`).join('');
+  nav.innerHTML = TABS.map((k) => `<button data-tab="${k}" class="${k === tab ? 'active' : ''}" aria-current="${k === tab ? 'page' : 'false'}">
+    <span class="ico" aria-hidden="true"><img src="${art('tab-' + k)}" alt="" width="30" height="30"></span><span class="lbl">${t(`tab.${k}`)}</span>${k === 'rugzak' ? '<b class="badge" id="badge" hidden></b>' : ''}</button>`).join('');
   $('#rotate p').textContent = t('rotate');
   $('#pan').setAttribute('aria-label', t('pan.aria'));
 }
@@ -375,18 +377,18 @@ function renderDorp() {
         const btn = state.pan === k ? `<span class="tag">${t('shop.inUse')}</span>` : own ? `<button class="btn small" data-equip="${k}">${t('shop.use')}</button>`
           : `<button class="btn small ${state.kr >= p.price ? 'primary' : ''}" data-buypan="${k}" ${state.kr < p.price ? 'disabled' : ''}>${kr(p.price)}</button>`;
         const bonus = p.bonus ? ` (${p.bonus === 1 ? t('shop.bonus1') : t('shop.bonusN', { n: p.bonus })})` : '';
-        return `<li class="row"><span class="pan-dot" style="background:radial-gradient(circle at 40% 35%, ${p.bowl[0]}, ${p.bowl[1]});border-color:${p.rim}"></span><div class="grow"><b>${t(`pan.${k}`)}</b><small>${t(`pdesc.${k}`)}${bonus}</small></div>${btn}</li>`;
+        return `<li class="row"><img class="shop-ico" src="${art('pan-' + k)}" alt="" width="40" height="40"><div class="grow"><b>${t(`pan.${k}`)}</b><small>${t(`pdesc.${k}`)}${bonus}</small></div>${btn}</li>`;
       }).join('') + `</ul><h3>${t('shop.tools')}</h3><ul class="list">` +
       Object.entries(TOOLS).map(([k, tl]) => {
         const own = state.tools.includes(k);
-        return `<li class="row"><span class="emoji">${k === 'sieve' ? '🥅' : '🔍'}</span><div class="grow"><b>${t(`tool.${k}`)}</b>${svTag(tl.sv)}<small>${t(`tdesc.${k}`)}</small></div>${own ? `<span class="tag">${t('shop.have')}</span>`
+        return `<li class="row"><img class="shop-ico" src="${art('tool-' + k)}" alt="" width="40" height="40"><div class="grow"><b>${t(`tool.${k}`)}</b>${svTag(tl.sv)}<small>${t(`tdesc.${k}`)}</small></div>${own ? `<span class="tag">${t('shop.have')}</span>`
           : `<button class="btn small ${state.kr >= tl.price ? 'primary' : ''}" data-buytool="${k}" ${state.kr < tl.price ? 'disabled' : ''}>${kr(tl.price)}</button>`}</li>`;
       }).join('') + '</ul>';
   } else if (shopTab === 'snickare') {
     body = `<p class="shopkeep">🧔 <b>${t('shop.lars')}:</b> “${t('shop.larsSays')}”</p><ul class="list">` +
       FURNITURE.map((f) => {
         const own = state.owned.includes(f.id);
-        return `<li class="row"><span class="emoji">${FURN_EMOJI[f.id]}</span><div class="grow"><b>${t(`furn.${f.id}`)}</b>${svTag(f.sv)}</div>${own ? `<span class="tag">${t('shop.inStuga')}</span>`
+        return `<li class="row">${hasArt('furn-' + f.id) ? `<img class="shop-ico" src="${art('furn-' + f.id)}" alt="" width="40" height="40" loading="lazy">` : `<span class="emoji">${FURN_EMOJI[f.id]}</span>`}<div class="grow"><b>${t(`furn.${f.id}`)}</b>${svTag(f.sv)}</div>${own ? `<span class="tag">${t('shop.inStuga')}</span>`
           : `<button class="btn small ${state.kr >= f.price ? 'primary' : ''}" data-buyfurn="${f.id}" ${state.kr < f.price ? 'disabled' : ''}>${kr(f.price)}</button>`}</li>`;
       }).join('') + '</ul>';
   } else {
@@ -487,7 +489,7 @@ function renderStuga() {
   $('#s-stuga .room').onclick = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * 360; const y = ((e.clientY - r.top) / r.height) * 300;
-    if (Math.hypot(x - 72, y - 252) < 40) petCat();
+    if (Math.hypot(x - 52, y - 262) < 40) petCat();
   };
 }
 
