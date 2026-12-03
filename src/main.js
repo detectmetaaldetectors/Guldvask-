@@ -171,6 +171,7 @@ function stepIndex(st) {
 
 function renderControls() {
   const c = $('#controls');
+  pan.motion = !!state.motion;
   const st = pan.phase;
   pan.holdShake = pan.holdTilt = pan.holdSieve = pan.holdKnead = false;
   const idx = stepIndex(st);
@@ -198,9 +199,14 @@ function renderControls() {
         <div class="meter"><span>${t('ctl.mSettled')}</span><div class="bar"><i id="m-settled"></i></div></div>
         <div class="meter"><span>${t('ctl.mSand')}</span><div class="bar sand"><i id="m-sand"></i></div></div>
       </div>
-      <div class="two"><button class="btn big swirl" id="b-shake">${t('ctl.shake')}</button><button class="btn big tilt" id="b-tilt">${t('ctl.tilt')}</button></div>`;
-    holdButton($('#b-shake'), 'holdShake');
-    holdButton($('#b-tilt'), 'holdTilt');
+      ${state.motion
+        ? `<div class="sub-row">${motion}</div>`
+        : `<div class="two"><button class="btn big swirl" id="b-shake">${t('ctl.shake')}</button><button class="btn big tilt" id="b-tilt">${t('ctl.tilt')}</button></div>`}`;
+    // met Bewegen aan schud en kantel je met de telefoon zelf: dan geen knoppen
+    if (!state.motion) {
+      holdButton($('#b-shake'), 'holdShake');
+      holdButton($('#b-tilt'), 'holdTilt');
+    }
     updateMeters(pan.meters());
   } else if (st === 'ready') {
     c.innerHTML = `${steps}<button class="btn gold big" id="b-lift">${t('ctl.lift')}</button>`;

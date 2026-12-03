@@ -437,8 +437,8 @@ export class Pan {
       const peb = this.pebbles.some((p) => !p.out) ? t('hint.pebbles') : '';
       if (st === 'ready') h = t('hint.ready');
       else if (this.tilt > 0.3) h = m.settled < 0.6 ? t('hint.tiltEarly') : t('hint.tilting');
-      else if (m.settled < 0.7) h = t('hint.shake') + peb;
-      else h = t('hint.tilt') + peb;
+      else if (m.settled < 0.7) h = t(this.motion ? 'hint.shakeM' : 'hint.shake') + peb;
+      else h = t(this.motion ? 'hint.tiltM' : 'hint.tilt') + peb;
     } else if (st === 'reveal') {
       const open = this.finds.some((f) => !f.taken && !f.lost && f.exposure > 0.7);
       h = !this.finds.some((f) => !f.taken && !f.lost) ? t('hint.panEmpty') : open ? t('hint.glint') : t('hint.reveal');
