@@ -1,0 +1,292 @@
+// Helpsectie: alle uitleg over het spel staat hier, niet meer verspreid door het spel.
+// Per taal een lijst hoofdstukken: [icoon, titel, html].
+
+const NL = {
+  title: 'Help',
+  intro: 'Alles over het spel, het goudwassen en de knoppen. Tik op een onderwerp om het open te klappen.',
+  close: 'Sluiten',
+  sections: [
+    ['🌲', 'Het spel', `
+      <p><b>Lilla Guldbäcken</b> is een rustig spel. Er is geen haast en geen tijdslimiet, en je kunt niets kwijtraken.</p>
+      <ul>
+        <li>Je hebt een leeg rood huisje (een <i>stuga</i>) geërfd, vlak bij een beek in Zweden.</li>
+        <li>In de beek <b>was je grind</b>. Daarin vind je goud, edelstenen, erts en soms een oude schat.</li>
+        <li>Je vondsten <b>verkoop</b> je bij de goudsmid in het dorp.</li>
+        <li>Met dat geld koop je <b>betere pannen</b>, <b>gereedschap</b> en <b>meubels</b> voor je stuga.</li>
+        <li>Met de trein <b>reis</b> je naar nieuwe beken, steeds verder naar het noorden. Daar is meer en mooier goud te vinden.</li>
+      </ul>
+      <h4>Dag en nacht</h4>
+      <p>Elke pan kost wat tijd, en na een pan of vijftien wordt het avond. 's Avonds en 's nachts kun je gewoon doorgaan. Slaap je in je stuga, dan begint er een nieuwe dag met een nieuwe goudprijs.</p>
+      <h4>Opslaan</h4>
+      <p>Je voortgang wordt vanzelf bewaard op dit apparaat, in deze browser. Een ander apparaat of webadres begint met een lege rugzak.</p>`],
+    ['🥇', 'Goudwassen: hoe het werkt', `
+      <p>Goud is ongeveer <b>19 keer zo zwaar als water</b> en 7 keer zo zwaar als gewoon zand. Daar draait goudwassen om:</p>
+      <ul>
+        <li>Door te <b>schudden</b> zakt het zware goud naar de bodem van de pan.</li>
+        <li>Door te <b>kantelen</b> neemt het water het lichte zand mee over de rand.</li>
+      </ul>
+      <p>Echte goudzoekers in Zweden doen het precies zo, al eeuwenlang. Het spel volgt dezelfde vijf stappen.</p>
+      <h4>1 · Zeven</h4>
+      <p>Het grind gaat eerst door de zeef. Wrijf over de zeef of houd <b>Schud de zeef</b> vast. Het fijne grind valt in je pan en de grote stenen blijven liggen. Tik de stenen weg, maar kijk wel goed: er zit soms iets moois tussen. Tik je op een vondst, dan bewaar je hem.</p>
+      <h4>2 · Klei</h4>
+      <p>In het echt houdt klei het goud vast, dus die moet eerst kapot. Tik op de <b>kleiklonten</b> tot ze uit elkaar vallen en trek de <b>wortels</b> eruit. Je kunt ook <b>Kneed de klei</b> vasthouden.</p>
+      <h4>3 · Schudden</h4>
+      <p>Veeg snel heen en weer over de pan, houd <b>Schud</b> vast of schud je telefoon (met <b>Bewegen</b> aan). De meter <b>Goud gezakt</b> loopt dan vol. Grijze kiezels die bovenop komen te liggen, tik je eruit.</p>
+      <h4>4 · Spoelen</h4>
+      <p>Veeg omhoog en houd vast, houd <b>Kantel</b> vast of kantel de bovenkant van je telefoon voorover. Het water spoelt dan het lichte zand over de rand en de meter <b>Licht zand over</b> loopt leeg.</p>
+      <p class="tip">💡 Kantel pas als <b>Goud gezakt</b> bijna vol is. Anders spoelt er goud mee. Wissel schudden en spoelen af, net als echte goudzoekers. Is alleen het zware zand nog over, tik dan op <b>Til de pan op</b>.</p>
+      <h4>5 · Goud</h4>
+      <p>Onderin ligt nu <b>zwart zand</b>. Dat is magnetiet, een zwaar ijzermineraal dat altijd samen met goud achterblijft. Draai rondjes met je vinger om het opzij te schuiven. Tik op wat glinstert, of tik op <b>Zuig het zichtbare goud op</b>. Echte goudzoekers gebruiken daarvoor een knijpflesje.</p>`],
+    ['👆', 'Bediening en knoppen', `
+      <h4>Vegen en tikken op de pan</h4>
+      <ul>
+        <li><b>Tik op een lege pan</b>: je schept grind.</li>
+        <li><b>Snel heen en weer vegen</b>: schudden.</li>
+        <li><b>Omhoog vegen en vasthouden</b>: kantelen en spoelen. Laat je los, dan ligt de pan weer plat.</li>
+        <li><b>Tikken</b>: stenen weggooien, klei fijnknijpen, wortels en kiezels eruit halen, vondsten oppakken.</li>
+        <li><b>Rondjes draaien</b>: in de laatste stap het zwarte zand opzij schuiven.</li>
+      </ul>
+      <h4>Knoppen onder de pan</h4>
+      <ul>
+        <li><b>🪣 Schep grind in de zeef</b>: je begint een nieuwe pan.</li>
+        <li><b>Houd vast</b>-knoppen (zeef, klei, Schud, Kantel) werken zolang je je vinger erop houdt. Je kunt ze afwisselen met vegen.</li>
+        <li><b>🪨 Gooi de stenen weg</b>: in één keer alle grote stenen van de zeef. Vondsten op de zeef bewaar je daarbij vanzelf.</li>
+        <li><b>👐 Til de pan op</b>: verschijnt als het lichte zand weg is.</li>
+        <li><b>🧪 Zuig het zichtbare goud op</b>: pakt alles wat je al blootgelegd hebt.</li>
+        <li><b>🌙 Naar huis om te slapen</b>: verschijnt laat op de avond.</li>
+      </ul>
+      <h4>📱 Bewegen</h4>
+      <p>Met <b>Bewegen: aan</b> schud je de pan door je telefoon te schudden, en spoel je door de bovenkant voorover te kantelen. De knoppen Schud en Kantel verdwijnen dan. Vegen blijft gewoon werken. Op een iPhone vraagt Safari eerst om toestemming.</p>
+      <h4>De balken onder de pan</h4>
+      <ul>
+        <li><b>Goud gezakt</b>: hoeveel van het goud al op de bodem ligt. Bij vol (goud gekleurd) kun je veilig spoelen.</li>
+        <li><b>Licht zand over</b>: hoeveel licht zand er nog in de pan zit.</li>
+        <li>De stappen <b>1 t/m 5</b> laten zien waar je bent.</li>
+      </ul>`],
+    ['🗺️', 'De schermen', `
+      <p>Bovenin zie je waar je bent, de dag en tijd, en je geld in kronen (kr). Het menu daaronder heeft vier knoppen:</p>
+      <h4>Beek</h4>
+      <p>Hier was je goud. Met de rij knoppen onder het plaatje kies je een andere beek waar je al een kaartje voor hebt. Elke beek heeft zijn eigen vondsten en zijn eigen wanten.</p>
+      <h4>Dorp</h4>
+      <ul>
+        <li><b>Goudsmid</b>: verkoop je vondsten. De goudprijs verschilt per dag (▲ hoog, ▼ laag). Voor edelstenen en schatten krijg je altijd hetzelfde.</li>
+        <li><b>IJzerwaren</b>: betere pannen geven meer vondsten per pan. Met <b>Gebruik</b> wissel je van pan. Met de grote zeef zeef je sneller, en met de loep zie je goud eerder glinsteren.</li>
+        <li><b>Meubels</b>: alles voor je stuga.</li>
+        <li><b>Station</b>: koop een kaartje naar een nieuwe beek.</li>
+      </ul>
+      <h4>Stuga</h4>
+      <p>Je huisje. Elk meubelstuk maakt het gezelliger (<i>mys</i>). Tik op de kat Kanelbulle om hem te aaien. Met <b>Slapen tot morgen</b> begin je een nieuwe dag.</p>
+      <h4>Rugzak</h4>
+      <p>Je buidel met vondsten en hun waarde, je verzameling, je statistieken en de instellingen: taal, geluid, trillen, op je beginscherm zetten en opnieuw beginnen. Het getal op de rugzak is het aantal vondsten in je buidel.</p>`],
+    ['💎', 'Wat je kunt vinden', `
+      <ul>
+        <li><b>Goud</b>: schilfertjes, korrels en zeldzame klompjes. De prijs hangt af van de goudprijs van de dag.</li>
+        <li><b>Edelstenen</b>: granaat, bergkristal en amethist.</li>
+        <li><b>Erts</b>: kopererts en ijzererts.</li>
+        <li><b>Schatten</b>: een orthoceras-fossiel, een oude öre-munt, een vikingkraal en, hoog in het noorden, soms een stukje meteoriet.</li>
+      </ul>
+      <p>Alles wat je voor het eerst vindt, komt in je <b>verzameling</b> in de rugzak, met de Zweedse naam erbij. Vind jij ze alle twaalf?</p>`],
+    ['📲', 'Als app op je telefoon', `
+      <p><b>iPhone:</b> tik in Safari op de deel-knop <span class="kbd">⬆︎</span> en kies <b>Zet op beginscherm</b>.</p>
+      <p><b>Android:</b> tik in Chrome op <span class="kbd">⋮</span> en kies <b>Toevoegen aan startscherm</b>.</p>
+      <p>Daarna start het spel als een gewone app, zonder adresbalk, en werkt het ook zonder internet. Is er een nieuwe versie, dan verschijnt er een knop om te verversen. Zie je die niet, sluit de app dan helemaal af en open hem opnieuw.</p>`],
+  ],
+};
+
+const SV = {
+  title: 'Hjälp',
+  intro: 'Allt om spelet, guldvaskningen och knapparna. Tryck på ett ämne för att fälla ut det.',
+  close: 'Stäng',
+  sections: [
+    ['🌲', 'Spelet', `
+      <p><b>Lilla Guldbäcken</b> är ett lugnt spel. Ingen brådska, ingen tidsgräns, och du kan inte förlora något.</p>
+      <ul>
+        <li>Du har ärvt en tom röd stuga vid en bäck i Sverige.</li>
+        <li>I bäcken <b>vaskar du grus</b> och hittar guld, ädelstenar, malm och ibland en gammal skatt.</li>
+        <li>Fynden <b>säljer</b> du hos guldsmeden i byn.</li>
+        <li>För pengarna köper du <b>bättre pannor</b>, <b>verktyg</b> och <b>möbler</b> till stugan.</li>
+        <li>Med tåget <b>reser</b> du till nya bäckar, allt längre norrut, där guldet är rikare.</li>
+      </ul>
+      <h4>Dag och natt</h4>
+      <p>Varje panna tar lite tid, och efter ungefär femton pannor blir det kväll. Du kan fortsätta på kvällen och natten. Sover du i stugan börjar en ny dag med ett nytt guldpris.</p>
+      <h4>Sparning</h4>
+      <p>Allt sparas automatiskt på den här enheten, i den här webbläsaren. En annan enhet eller webbadress börjar med en tom ryggsäck.</p>`],
+    ['🥇', 'Guldvaskning: så funkar det', `
+      <p>Guld är ungefär <b>19 gånger tyngre än vatten</b> och 7 gånger tyngre än vanlig sand. Det är hela hemligheten:</p>
+      <ul>
+        <li>När du <b>skakar</b> sjunker det tunga guldet till botten.</li>
+        <li>När du <b>lutar</b> tar vattnet med sig den lätta sanden över kanten.</li>
+      </ul>
+      <p>Riktiga guldvaskare i Sverige gör precis så, sedan flera hundra år. Spelet följer samma fem steg.</p>
+      <h4>1 · Sålla</h4>
+      <p>Gruset går först genom sållet. Gnid över sållet eller håll in <b>Skaka sållet</b>. Fint grus faller ner i pannan och stora stenar blir kvar. Knacka bort stenarna, men titta noga: ibland ligger något fint bland dem. Trycker du på ett fynd sparar du det.</p>
+      <h4>2 · Lera</h4>
+      <p>I verkligheten håller leran fast guldet, så den måste brytas sönder först. Tryck på <b>lerklumparna</b> tills de faller sönder och dra ut <b>rötterna</b>. Du kan också hålla in <b>Knåda leran</b>.</p>
+      <h4>3 · Skaka</h4>
+      <p>Svep snabbt fram och tillbaka över pannan, håll in <b>Skaka</b> eller skaka telefonen (med <b>Rörelse</b> på). Mätaren <b>Guldet har sjunkit</b> fylls då. Gråa småstenar som hamnar överst plockar du bort.</p>
+      <h4>4 · Skölja</h4>
+      <p>Svep uppåt och håll kvar, håll in <b>Luta</b> eller luta telefonens överkant framåt. Vattnet sköljer då den lätta sanden över kanten och mätaren <b>Lätt sand kvar</b> töms.</p>
+      <p class="tip">💡 Luta först när <b>Guldet har sjunkit</b> är nästan full. Annars följer guldet med. Växla mellan att skaka och skölja, precis som riktiga guldvaskare. När bara den tunga sanden är kvar trycker du på <b>Lyft pannan</b>.</p>
+      <h4>5 · Guld</h4>
+      <p>På botten ligger nu <b>svart sand</b>. Det är magnetit, ett tungt järnmineral som alltid blir kvar tillsammans med guldet. Rita cirklar med fingret för att skjuta undan den. Tryck på det som glittrar, eller på <b>Sug upp det synliga guldet</b>. Riktiga guldvaskare använder en sugflaska till det.</p>`],
+    ['👆', 'Styrning och knappar', `
+      <h4>Svepa och trycka på pannan</h4>
+      <ul>
+        <li><b>Tryck på en tom panna</b>: du öser grus.</li>
+        <li><b>Svep snabbt fram och tillbaka</b>: skaka.</li>
+        <li><b>Svep uppåt och håll kvar</b>: luta och skölj. Släpper du ligger pannan plant igen.</li>
+        <li><b>Tryck</b>: kasta stenar, smula lera, dra ut rötter och småstenar, plocka upp fynd.</li>
+        <li><b>Rita cirklar</b>: skjut undan den svarta sanden i sista steget.</li>
+      </ul>
+      <h4>Knapparna under pannan</h4>
+      <ul>
+        <li><b>🪣 Ös grus i sållet</b>: du börjar en ny panna.</li>
+        <li><b>Håll in</b>-knapparna (såll, lera, Skaka, Luta) verkar så länge du håller fingret på dem. Du kan växla med att svepa.</li>
+        <li><b>🪨 Kasta bort stenarna</b>: alla stora stenar på en gång. Fynd i sållet sparas automatiskt.</li>
+        <li><b>👐 Lyft pannan</b>: visas när den lätta sanden är borta.</li>
+        <li><b>🧪 Sug upp det synliga guldet</b>: tar allt du redan har frilagt.</li>
+        <li><b>🌙 Gå hem och sov</b>: visas sent på kvällen.</li>
+      </ul>
+      <h4>📱 Rörelse</h4>
+      <p>Med <b>Rörelse: på</b> skakar du pannan genom att skaka telefonen, och sköljer genom att luta överkanten framåt. Knapparna Skaka och Luta försvinner då. Att svepa fungerar fortfarande. På iPhone ber Safari först om lov.</p>
+      <h4>Mätarna under pannan</h4>
+      <ul>
+        <li><b>Guldet har sjunkit</b>: hur mycket av guldet som redan ligger på botten. Full (guldfärgad) betyder att du kan skölja säkert.</li>
+        <li><b>Lätt sand kvar</b>: hur mycket lätt sand som är kvar i pannan.</li>
+        <li>Stegen <b>1–5</b> visar var du är.</li>
+      </ul>`],
+    ['🗺️', 'Skärmarna', `
+      <p>Överst ser du var du är, dag och tid, och dina pengar i kronor (kr). Menyn under har fyra knappar:</p>
+      <h4>Bäcken</h4>
+      <p>Här vaskar du guld. Med raden under bilden byter du till en annan bäck som du redan har biljett till. Varje bäck har sina egna fynd och sina egna vantar.</p>
+      <h4>Byn</h4>
+      <ul>
+        <li><b>Guldsmed</b>: sälj dina fynd. Guldpriset ändras varje dag (▲ högt, ▼ lågt). Ädelstenar och skatter har alltid samma pris.</li>
+        <li><b>Järnhandel</b>: bättre pannor ger fler fynd per panna. Med <b>Använd</b> byter du panna. Det stora sållet går snabbare, och med luppen ser du guldet glittra tidigare.</li>
+        <li><b>Snickare</b>: möbler till stugan.</li>
+        <li><b>Station</b>: köp biljett till en ny bäck.</li>
+      </ul>
+      <h4>Stugan</h4>
+      <p>Ditt hus. Varje möbel gör det mysigare. Tryck på katten Kanelbulle för att klappa honom. Med <b>Sov till i morgon</b> börjar en ny dag.</p>
+      <h4>Ryggsäck</h4>
+      <p>Din pung med fynd och deras värde, din samling, din statistik och inställningarna: språk, ljud, vibration, lägg på hemskärmen och börja om. Siffran på ryggsäcken är antalet fynd i pungen.</p>`],
+    ['💎', 'Vad du kan hitta', `
+      <ul>
+        <li><b>Guld</b>: flagor, korn och sällsynta klimpar. Priset följer dagens guldpris.</li>
+        <li><b>Ädelstenar</b>: granat, bergkristall och ametist.</li>
+        <li><b>Malm</b>: kopparmalm och järnmalm (magnetit).</li>
+        <li><b>Skatter</b>: ortocerkalk, ett gammalt öre, en vikingapärla och, högt i norr, ibland en bit meteorit.</li>
+      </ul>
+      <p>Allt du hittar för första gången hamnar i din <b>samling</b> i ryggsäcken. Hittar du alla tolv?</p>`],
+    ['📲', 'Som app i telefonen', `
+      <p><b>iPhone:</b> tryck på dela-knappen <span class="kbd">⬆︎</span> i Safari och välj <b>Lägg till på hemskärmen</b>.</p>
+      <p><b>Android:</b> tryck på <span class="kbd">⋮</span> i Chrome och välj <b>Lägg till på startskärmen</b>.</p>
+      <p>Sedan startar spelet som en vanlig app, utan adressfält, och fungerar även utan internet. När det finns en ny version visas en knapp för att uppdatera. Ser du den inte, stäng appen helt och öppna den igen.</p>`],
+  ],
+};
+
+const EN = {
+  title: 'Help',
+  intro: 'Everything about the game, gold panning and the buttons. Tap a topic to open it.',
+  close: 'Close',
+  sections: [
+    ['🌲', 'The game', `
+      <p><b>Lilla Guldbäcken</b> is a calm game. No rush, no time limit, and you can't lose anything.</p>
+      <ul>
+        <li>You have inherited an empty red cottage (a <i>stuga</i>, a cabin) by a stream in Sweden.</li>
+        <li>In the stream you <b>pan gravel</b> and find gold, gems, ore and sometimes an old treasure.</li>
+        <li>You <b>sell</b> your finds to the goldsmith in the village.</li>
+        <li>With the money you buy <b>better pans</b>, <b>tools</b> and <b>furniture</b> for your stuga.</li>
+        <li>By train you <b>travel</b> to new streams, further and further north, where the gold is richer.</li>
+      </ul>
+      <h4>Day and night</h4>
+      <p>Every pan takes a little time, and after about fifteen pans evening falls. You can keep going in the evening and at night. Sleep in your stuga to start a new day with a new gold price.</p>
+      <h4>Saving</h4>
+      <p>Your progress is saved automatically on this device, in this browser. Another device or web address starts with an empty backpack.</p>`],
+    ['🥇', 'Gold panning: how it works', `
+      <p>Gold is about <b>19 times heavier than water</b> and 7 times heavier than ordinary sand. That is the whole secret:</p>
+      <ul>
+        <li><b>Shaking</b> makes the heavy gold sink to the bottom of the pan.</li>
+        <li><b>Tilting</b> lets the water carry the light sand over the rim.</li>
+      </ul>
+      <p>Real prospectors in Sweden have done exactly this for centuries. The game follows the same five steps.</p>
+      <h4>1 · Sieve</h4>
+      <p>The gravel goes through the sieve first. Rub over the sieve or hold <b>Shake the sieve</b>. Fine gravel drops into your pan and big stones stay behind. Tap the stones away, but look closely: sometimes there is something nice among them. Tap a find to keep it.</p>
+      <h4>2 · Clay</h4>
+      <p>In real life clay holds on to the gold, so it has to be broken up first. Tap the <b>clay lumps</b> until they crumble and pull out the <b>roots</b>. You can also hold <b>Knead the clay</b>.</p>
+      <h4>3 · Shake</h4>
+      <p>Swipe quickly side to side over the pan, hold <b>Shake</b>, or shake your phone (with <b>Motion</b> on). The <b>Gold settled</b> meter fills up. Pick out the grey pebbles that end up on top.</p>
+      <h4>4 · Rinse</h4>
+      <p>Swipe up and hold, hold <b>Tilt</b>, or tip the top of your phone forward. The water rinses the light sand over the rim and the <b>Light sand left</b> meter empties.</p>
+      <p class="tip">💡 Only tilt when <b>Gold settled</b> is almost full. Otherwise gold washes out too. Alternate shaking and rinsing, just like real prospectors. When only the heavy sand is left, tap <b>Lift the pan</b>.</p>
+      <h4>5 · Gold</h4>
+      <p>At the bottom there is now <b>black sand</b>. That is magnetite, a heavy iron mineral that always stays behind with the gold. Draw circles with your finger to push it aside. Tap anything that glitters, or tap <b>Suck up the visible gold</b>. Real prospectors use a snuffer bottle for that.</p>`],
+    ['👆', 'Controls and buttons', `
+      <h4>Swiping and tapping the pan</h4>
+      <ul>
+        <li><b>Tap an empty pan</b>: scoop gravel.</li>
+        <li><b>Swipe quickly side to side</b>: shake.</li>
+        <li><b>Swipe up and hold</b>: tilt and rinse. Let go and the pan is level again.</li>
+        <li><b>Tap</b>: throw away stones, crumble clay, pull out roots and pebbles, pick up finds.</li>
+        <li><b>Draw circles</b>: push the black sand aside in the last step.</li>
+      </ul>
+      <h4>The buttons under the pan</h4>
+      <ul>
+        <li><b>🪣 Scoop gravel into the sieve</b>: start a new pan.</li>
+        <li><b>Hold</b> buttons (sieve, clay, Shake, Tilt) work for as long as your finger stays on them. You can mix them with swiping.</li>
+        <li><b>🪨 Toss the stones</b>: all the big stones at once. Finds on the sieve are kept automatically.</li>
+        <li><b>👐 Lift the pan</b>: appears once the light sand is gone.</li>
+        <li><b>🧪 Suck up the visible gold</b>: collects everything you have uncovered.</li>
+        <li><b>🌙 Go home to sleep</b>: appears late in the evening.</li>
+      </ul>
+      <h4>📱 Motion</h4>
+      <p>With <b>Motion: on</b> you shake the pan by shaking your phone, and rinse by tipping its top forward. The Shake and Tilt buttons then disappear. Swiping still works. On an iPhone, Safari asks for permission first.</p>
+      <h4>The meters under the pan</h4>
+      <ul>
+        <li><b>Gold settled</b>: how much of the gold is already on the bottom. Full (gold coloured) means rinsing is safe.</li>
+        <li><b>Light sand left</b>: how much light sand is still in the pan.</li>
+        <li>Steps <b>1–5</b> show where you are.</li>
+      </ul>`],
+    ['🗺️', 'The screens', `
+      <p>At the top you see where you are, the day and time, and your money in kronor (kr). The menu below has four buttons:</p>
+      <h4>Stream</h4>
+      <p>This is where you pan. The row under the picture switches to another stream you already have a ticket for. Every stream has its own finds and its own mittens.</p>
+      <h4>Village</h4>
+      <ul>
+        <li><b>Goldsmith</b>: sell your finds. The gold price changes daily (▲ high, ▼ low). Gems and treasures always fetch the same.</li>
+        <li><b>Hardware</b>: better pans give more finds per pan. Tap <b>Use</b> to switch pans. The big sieve is faster, and with the loupe you see gold glitter sooner.</li>
+        <li><b>Furniture</b>: everything for your stuga.</li>
+        <li><b>Station</b>: buy a ticket to a new stream.</li>
+      </ul>
+      <h4>Cabin</h4>
+      <p>Your cottage. Every piece of furniture makes it cosier (<i>mys</i>). Tap Kanelbulle the cat to pet him. <b>Sleep until morning</b> starts a new day.</p>
+      <h4>Backpack</h4>
+      <p>Your pouch of finds and their value, your collection, your stats and the settings: language, sound, vibration, add to home screen and start over. The number on the backpack is how many finds are in your pouch.</p>`],
+    ['💎', 'What you can find', `
+      <ul>
+        <li><b>Gold</b>: flakes, grains and rare nuggets. The price follows the gold price of the day.</li>
+        <li><b>Gems</b>: garnet, rock crystal and amethyst.</li>
+        <li><b>Ore</b>: copper ore and iron ore.</li>
+        <li><b>Treasures</b>: an orthoceras fossil, an old öre coin, a Viking bead and, far up north, sometimes a piece of meteorite.</li>
+      </ul>
+      <p>Everything you find for the first time goes into your <b>collection</b> in the backpack, with its Swedish name. Can you find all twelve?</p>`],
+    ['📲', 'As an app on your phone', `
+      <p><b>iPhone:</b> in Safari tap the share button <span class="kbd">⬆︎</span> and choose <b>Add to Home Screen</b>.</p>
+      <p><b>Android:</b> in Chrome tap <span class="kbd">⋮</span> and choose <b>Add to Home screen</b>.</p>
+      <p>The game then starts like a normal app, without an address bar, and also works offline. When there is a new version a button appears to refresh. If you don't see it, close the app completely and open it again.</p>`],
+  ],
+};
+
+const HELP = { nl: NL, sv: SV, en: EN };
+
+export function helpHtml(lang) {
+  const h = HELP[lang] || NL;
+  return `<div class="help">
+    <h2>❓ ${h.title}</h2>
+    <p class="muted">${h.intro}</p>
+    ${h.sections.map(([ico, title, body], i) => `<details${i === 0 ? ' open' : ''}><summary><span aria-hidden="true">${ico}</span> ${title}</summary><div class="help-body">${body}</div></details>`).join('')}
+    <button class="btn primary wide" data-close>${h.close}</button>
+  </div>`;
+}
+
+export const helpLabel = (lang) => (HELP[lang] || NL).title;

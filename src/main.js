@@ -1,6 +1,7 @@
 import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import './style.css';
+import { helpHtml, helpLabel } from './help.js';
 import { FINDS, FIND_ORDER, LOCATIONS, LOCATION_ORDER, PANS, PAN_ORDER, TOOLS, FURNITURE, MORNING_NOTE_COUNT, goldRate, priceOf } from './data.js';
 import { Pan } from './pan.js';
 import { locationScene, villageScene, roomScene, findIcon, nightAmount } from './scenes.js';
@@ -60,6 +61,7 @@ app.innerHTML = `
   <header class="top">
     <div class="place" id="place"></div>
     <div class="chips">
+      <button class="help-btn" id="b-help" type="button">?</button>
       <span class="chip" id="clock"></span>
       <span class="chip money" id="money"></span>
     </div>
@@ -70,7 +72,6 @@ app.innerHTML = `
       <div class="scene" id="beek-scene"></div>
       <div class="loc-row" id="loc-row"></div>
       <div class="pan-wrap"><canvas id="pan"></canvas></div>
-      <p class="hint" id="hint" aria-live="polite"></p>
       <div class="controls" id="controls"></div>
     </section>
     <section class="screen" id="s-dorp" hidden></section>
@@ -111,7 +112,6 @@ const pan = new Pan($('#pan'), {
       night: nightAmount(state.t), water: WATER[loc.scene],
     };
   },
-  onHint: (h) => { $('#hint').innerHTML = h; },
   onPhase: (s) => { if (s !== 'reveal' || !$('#b-all')) renderControls(); },
   onMeter: (m) => updateMeters(m),
   onLoss: () => toast(t('toast.loss')),
@@ -139,7 +139,6 @@ const pan = new Pan($('#pan'), {
       state.lateWarned = true;
       toast(t('toast.late'));
     }
-    if (state.stats.pans === 1) toast(t('toast.firstPan'));
     save();
     renderTop();
     renderBeekScene();
@@ -171,13 +170,12 @@ function stepIndex(st) {
 
 function renderControls() {
   const c = $('#controls');
-  pan.motion = !!state.motion;
   const st = pan.phase;
   pan.holdShake = pan.holdTilt = pan.holdSieve = pan.holdKnead = false;
   const idx = stepIndex(st);
   const steps = idx < 0 ? '' : `<ol class="steps">${STEPS.map((k, i) => `<li class="${i < idx ? 'done' : i === idx ? 'on' : ''}">${i + 1} ${t(`step.${k}`)}</li>`).join('')}</ol>`;
   const motionSupported = typeof DeviceMotionEvent !== 'undefined';
-  const motion = motionSupported ? `<button class="btn mini ${state.motion ? 'on' : ''}" id="b-motion" title="${t('ctl.motionTitle')}">${state.motion ? t('ctl.motionOn') : t('ctl.motionOff')}</button>` : '';
+  const motion = motionSupported ? `<button class="btn mini ${state.motion ? 'on' : ''}" id="b-motion">${state.motion ? t('ctl.motionOn') : t('ctl.motionOff')}</button>` : '';
   if (st === 'empty') {
     const late = state.t >= 0.9;
     c.innerHTML = `<button class="btn ${late ? '' : 'primary'} big" id="b-scoop">${t('ctl.scoop')}</button>
@@ -299,7 +297,6 @@ function renderBeekScene() {
 $('#loc-row').addEventListener('click', (e) => {
   const b = e.target.closest('[data-loc]');
   if (!b) return;
-  if (pan.phase !== 'empty') { pan.updateHint(true); }
   travel(b.dataset.loc);
 });
 
@@ -550,6 +547,7 @@ function renderRugzak() {
         <li><span>${t('bag.sEarned')}</span><b>${kr(state.stats.earned)}</b></li>
       </ul>
       <h3>${t('bag.settings')}</h3>
+      <button class="btn wide" id="b-help2">❓ ${helpLabel(getLang())}</button>
       <p class="label">${t('bag.language')}</p>
       ${langPicker('lang-bag')}
       <button class="btn wide" id="b-sound">${state.sound ? t('bag.soundOn') : t('bag.soundOff')}</button>
@@ -562,6 +560,7 @@ function renderRugzak() {
   $('#b-sound').onclick = () => { state.sound = !state.sound; audio.setMuted(!state.sound); save(); renderRugzak(); };
   const vb = $('#b-vib');
   if (vb) vb.onclick = () => { state.vib = state.vib === false; audio.setVibrate(state.vib); audio.buzz(20); save(); renderRugzak(); };
+  $('#b-help2').onclick = openHelp;
   const ib = $('#b-install');
   if (ib) ib.onclick = installTip;
   $('#b-reset').onclick = () => modal(`<h2>${t('reset.title')}</h2><p>${t('reset.text')}</p>
@@ -580,6 +579,19 @@ function installTip() {
     <p class="muted">${t('install.after')}</p>
     <button class="btn primary wide" data-close>${t('ok')}</button>`);
 }
+
+// ---------- Help: alle uitleg op één plek ----------
+function openHelp() {
+  modal(helpHtml(getLang()));
+  $('#modal .sheet').classList.add('help-sheet');
+  if (!state.helpSeen) { state.helpSeen = true; save(); renderHelpBtn(); }
+}
+function renderHelpBtn() {
+  const b = $('#b-help');
+  b.setAttribute('aria-label', helpLabel(getLang()));
+  b.classList.toggle('new', !state.helpSeen);
+}
+$('#b-help').onclick = openHelp;
 
 // ---------- Meldingen en vensters ----------
 function toast(html) {
@@ -660,10 +672,10 @@ function renderTitle() {
 // ---------- Taal wisselen: alles opnieuw tekenen ----------
 onLangChange(() => {
   renderTabs();
+  renderHelpBtn();
   renderTop();
   renderBeekScene();
   renderControls();
-  pan.updateHint(true);
   if (tab === 'dorp') renderDorp();
   if (tab === 'stuga') renderStuga();
   if (tab === 'rugzak') renderRugzak();
@@ -702,10 +714,10 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 // ---------- Start ----------
 renderTabs();
+renderHelpBtn();
 renderTop();
 renderBeekScene();
 renderControls();
-pan.updateHint(true);
 renderTitle();
 pan.start();
 if (import.meta.env.DEV) window.__game = { pan, get state() { return state; }, show };

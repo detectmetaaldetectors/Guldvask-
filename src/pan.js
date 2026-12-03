@@ -106,7 +106,6 @@ export class Pan {
     if (s === this.stage) return;
     this.stage = s;
     this.hooks.onPhase?.(s);
-    this.updateHint(true);
   }
 
   // ---------- Stap 0: grind scheppen ----------
@@ -301,7 +300,6 @@ export class Pan {
     s.out = { x: px, y: py, vx: Math.cos(ang) * 420, vy: Math.sin(ang) * 420 - 240, t: 0 };
     audio.thud();
     audio.buzz(8);
-    this.updateHint(true);
   }
 
   tossAllStones() {
@@ -359,7 +357,6 @@ export class Pan {
       clearTimeout(this._sk);
       this._sk = setTimeout(() => this.setStage('pan'), 400);
     }
-    this.updateHint(true);
   }
 
   liftPan() {
@@ -407,7 +404,6 @@ export class Pan {
         this.hooks.onDone?.({ lost: this.lostThisPan });
       }, 750);
     }
-    this.updateHint(true);
   }
 
   splash(x, y, n, c) {
@@ -425,29 +421,6 @@ export class Pan {
     return { settled: clamp(settled, 0, 1), sand: clamp(sand / (this.initialSand || 1), 0, 1), tilt: this.tilt };
   }
 
-  updateHint(force) {
-    let h = '';
-    const st = this.stage;
-    if (st === 'empty') h = t('hint.empty');
-    else if (st === 'sieve') h = t('hint.sieve');
-    else if (st === 'stones') h = t('hint.stones');
-    else if (st === 'soak') h = t('hint.soak');
-    else if (st === 'pan' || st === 'ready') {
-      const m = this.meters();
-      const peb = this.pebbles.some((p) => !p.out) ? t('hint.pebbles') : '';
-      if (st === 'ready') h = t('hint.ready');
-      else if (this.tilt > 0.3) h = m.settled < 0.6 ? t('hint.tiltEarly') : t('hint.tilting');
-      else if (m.settled < 0.7) h = t(this.motion ? 'hint.shakeM' : 'hint.shake') + peb;
-      else h = t(this.motion ? 'hint.tiltM' : 'hint.tilt') + peb;
-    } else if (st === 'reveal') {
-      const open = this.finds.some((f) => !f.taken && !f.lost && f.exposure > 0.7);
-      h = !this.finds.some((f) => !f.taken && !f.lost) ? t('hint.panEmpty') : open ? t('hint.glint') : t('hint.reveal');
-    }
-    if (h !== this._hint || force) {
-      this._hint = h;
-      this.hooks.onHint?.(h);
-    }
-  }
 
   // ---------- Natuurkunde ----------
   update(dt) {
@@ -621,7 +594,6 @@ export class Pan {
     this._hintT += dt;
     if (this._hintT > 0.25) {
       this._hintT = 0;
-      this.updateHint();
       this.hooks.onMeter?.(this.meters());
     }
   }
