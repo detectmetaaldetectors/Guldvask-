@@ -64,6 +64,7 @@ app.innerHTML = `
       <span class="chip money" id="money"></span>
     </div>
   </header>
+  <nav class="tabs" id="tabs"></nav>
   <main class="screens">
     <section class="screen" id="s-beek">
       <div class="scene" id="beek-scene"></div>
@@ -76,7 +77,6 @@ app.innerHTML = `
     <section class="screen" id="s-stuga" hidden></section>
     <section class="screen" id="s-rugzak" hidden></section>
   </main>
-  <nav class="tabs" id="tabs"></nav>
   <div class="toasts" id="toasts" aria-live="polite"></div>
   <button class="update" id="update" hidden></button>
   <div class="modal" id="modal" hidden></div>
