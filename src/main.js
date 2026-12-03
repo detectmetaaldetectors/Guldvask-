@@ -88,7 +88,7 @@ let tab = 'beek';
 let shopTab = 'guldsmed';
 
 const TABS = ['beek', 'dorp', 'stuga', 'rugzak'];
-preloadArt(['pan-', 'find-']);
+preloadArt(['pan-', 'find-', 'mitten-1', 'sieve-top']);
 function renderTabs() {
   const nav = $('#tabs');
   nav.setAttribute('aria-label', 'Menu');
@@ -367,11 +367,11 @@ function renderDorp() {
       return `<li class="row">${findIcon(k, f)}<div class="grow"><b>${findName(k)}</b>${svTag(f.sv)}<small>${n} × ${kr(p)}</small></div>
         <button class="btn small" data-sell="${k}">${t('shop.sell')}<br><b>${kr(n * p)}</b></button></li>`;
     }).join('');
-    body = `<p class="shopkeep">👩‍🦳 <b>${t('shop.astrid')}:</b> “${invCount() ? t('shop.astridHas') : t('shop.astridEmpty')}”</p>
+    body = `<p class="shopkeep"><img class="keeper" src="${art('shop-astrid')}" alt="" width="52" height="52"><span><b>${t('shop.astrid')}:</b> “${invCount() ? t('shop.astridHas') : t('shop.astridEmpty')}”</span></p>
       <div class="rate ${rate > 1 ? 'up' : rate < 1 ? 'down' : ''}"><span>${t('shop.rate')}</span><b>${rate > 1 ? '▲' : rate < 1 ? '▼' : '●'} ${pct}%</b><small>${mood}</small></div>
       ${rows ? `<ul class="list">${rows}</ul><button class="btn primary wide" data-sellall>${t('shop.sellAll', { amount: kr(invValue()) })}</button>` : ''}`;
   } else if (shopTab === 'jarn') {
-    body = `<p class="shopkeep">👨‍🔧 <b>${t('shop.sven')}:</b> “${t('shop.svenSays')}”</p><h3>${t('shop.pans')}</h3><ul class="list">` +
+    body = `<p class="shopkeep"><img class="keeper" src="${art('shop-sven')}" alt="" width="52" height="52"><span><b>${t('shop.sven')}:</b> “${t('shop.svenSays')}”</span></p><h3>${t('shop.pans')}</h3><ul class="list">` +
       PAN_ORDER.map((k) => {
         const p = PANS[k]; const own = state.pans.includes(k);
         const btn = state.pan === k ? `<span class="tag">${t('shop.inUse')}</span>` : own ? `<button class="btn small" data-equip="${k}">${t('shop.use')}</button>`
@@ -385,14 +385,14 @@ function renderDorp() {
           : `<button class="btn small ${state.kr >= tl.price ? 'primary' : ''}" data-buytool="${k}" ${state.kr < tl.price ? 'disabled' : ''}>${kr(tl.price)}</button>`}</li>`;
       }).join('') + '</ul>';
   } else if (shopTab === 'snickare') {
-    body = `<p class="shopkeep">🧔 <b>${t('shop.lars')}:</b> “${t('shop.larsSays')}”</p><ul class="list">` +
+    body = `<p class="shopkeep"><img class="keeper" src="${art('shop-lars')}" alt="" width="52" height="52"><span><b>${t('shop.lars')}:</b> “${t('shop.larsSays')}”</span></p><ul class="list">` +
       FURNITURE.map((f) => {
         const own = state.owned.includes(f.id);
         return `<li class="row">${hasArt('furn-' + f.id) ? `<img class="shop-ico" src="${art('furn-' + f.id)}" alt="" width="40" height="40" loading="lazy">` : `<span class="emoji">${FURN_EMOJI[f.id]}</span>`}<div class="grow"><b>${t(`furn.${f.id}`)}</b>${svTag(f.sv)}</div>${own ? `<span class="tag">${t('shop.inStuga')}</span>`
           : `<button class="btn small ${state.kr >= f.price ? 'primary' : ''}" data-buyfurn="${f.id}" ${state.kr < f.price ? 'disabled' : ''}>${kr(f.price)}</button>`}</li>`;
       }).join('') + '</ul>';
   } else {
-    body = `<p class="shopkeep">🚂 <b>${t('shop.stationName')}:</b> “${t('shop.stationSays')}”</p><ul class="cards">` +
+    body = `<p class="shopkeep"><img class="keeper" src="${art('shop-station')}" alt="" width="52" height="52"><span><b>${t('shop.stationName')}:</b> “${t('shop.stationSays')}”</span></p><ul class="cards">` +
       LOCATION_ORDER.map((k) => {
         const l = LOCATIONS[k]; const open = state.unlocked.includes(k);
         const btn = state.loc === k ? `<span class="tag">${t('shop.here')}</span>` : open ? `<button class="btn small primary" data-go="${k}">${t('shop.go')}</button>`

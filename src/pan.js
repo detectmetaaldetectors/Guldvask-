@@ -3,6 +3,9 @@
 // (water en licht zand stromen over de voorrand), 5 rondjes draaien en het goud opzuigen.
 import { FINDS } from './data.js';
 import { artImage } from './art.js';
+
+// Welke gebreide want (1 = wit met rode ster, 2 = rood, 3 = grijs, 4 = groen met rendieren)
+const MITTEN = 'mitten-1';
 import * as audio from './audio.js';
 import { t } from './i18n.js';
 
@@ -723,22 +726,30 @@ export class Pan {
     ctx.beginPath(); ctx.arc(x, y + 6, R * 1.0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#26333a';
     ctx.beginPath(); ctx.arc(x, y + 6, R * 0.92, 0, TAU); ctx.fill();
-    // houten rand
-    ctx.lineWidth = R * 0.1;
-    ctx.strokeStyle = '#b07d48';
-    ctx.beginPath(); ctx.arc(x, y, R * 0.97, 0, TAU); ctx.stroke();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#8a5d30';
-    ctx.beginPath(); ctx.arc(x, y, R * 1.02, 0, TAU); ctx.stroke();
+    const sieveImg = artImage('sieve-top');
+    if (sieveImg) {
+      // geschilderde zeef: houten ring met gaas, de gaatjes zijn doorzichtig
+      ctx.drawImage(sieveImg, x - R * 1.18, y - R * 1.18, R * 2.36, R * 2.36);
+    } else {
+      // houten rand
+      ctx.lineWidth = R * 0.1;
+      ctx.strokeStyle = '#b07d48';
+      ctx.beginPath(); ctx.arc(x, y, R * 0.97, 0, TAU); ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#8a5d30';
+      ctx.beginPath(); ctx.arc(x, y, R * 1.02, 0, TAU); ctx.stroke();
+    }
     // gaas
     ctx.save();
     ctx.beginPath(); ctx.arc(x, y, R * 0.92, 0, TAU); ctx.clip();
-    ctx.strokeStyle = 'rgba(190,200,205,0.55)';
-    ctx.lineWidth = 1;
-    const step = Math.max(6, R / 14);
-    for (let i = -R; i <= R; i += step) {
-      ctx.beginPath(); ctx.moveTo(x + i, y - R); ctx.lineTo(x + i, y + R); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x - R, y + i); ctx.lineTo(x + R, y + i); ctx.stroke();
+    if (!sieveImg) {
+      ctx.strokeStyle = 'rgba(190,200,205,0.55)';
+      ctx.lineWidth = 1;
+      const step = Math.max(6, R / 14);
+      for (let i = -R; i <= R; i += step) {
+        ctx.beginPath(); ctx.moveTo(x + i, y - R); ctx.lineTo(x + i, y + R); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x - R, y + i); ctx.lineTo(x + R, y + i); ctx.stroke();
+      }
     }
     // grind (vallend grind krimpt en verdwijnt door het gaas)
     for (const g of this.grains) {
@@ -935,6 +946,15 @@ export class Pan {
     ctx.translate(x, y);
     ctx.scale(side * s, s);
     ctx.rotate(-this.tilt * 0.3 * side);
+    const img = artImage(MITTEN);
+    if (img) {
+      // gebreide want (rechterhand; links gespiegeld door scale hierboven)
+      const h = 100; const w = (img.naturalWidth / img.naturalHeight) * h;
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(10, 12, w * 0.42, h * 0.44, -0.5, 0, TAU); ctx.fill();
+      ctx.drawImage(img, -w / 2 + 4, -h / 2 + 2, w, h);
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(6, 8, 30, 40, 0.3, 0, TAU); ctx.fill();
     ctx.fillStyle = '#f3efe6';
     ctx.beginPath(); ctx.ellipse(0, 0, 28, 38, 0.3, 0, TAU); ctx.fill();
