@@ -88,7 +88,7 @@ let tab = 'beek';
 let shopTab = 'guldsmed';
 
 const TABS = ['beek', 'dorp', 'stuga', 'rugzak'];
-preloadArt(['pan-', 'find-', 'mitten-1', 'sieve-top']);
+preloadArt(['pan-', 'find-', 'mitten-', 'sieve-top']);
 function renderTabs() {
   const nav = $('#tabs');
   nav.setAttribute('aria-label', 'Menu');

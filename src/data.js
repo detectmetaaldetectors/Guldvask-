@@ -41,6 +41,7 @@ export const LOCATIONS = {
 };
 
 export const LOCATION_ORDER = ['adelfors', 'falun', 'lannavaara', 'kiruna'];
+for (const k of LOCATION_ORDER) LOCATIONS[k].key = k;
 
 export const PANS = {
   tin:    { price: 0,    wash: 1.0,  bonus: 0, rim: '#4a4f55', bowl: ['#6b7077', '#3d4146'] },

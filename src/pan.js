@@ -4,8 +4,13 @@
 import { FINDS } from './data.js';
 import { artImage } from './art.js';
 
-// Welke gebreide want (1 = wit met rode ster, 2 = rood, 3 = grijs, 4 = groen met rendieren)
-const MITTEN = 'mitten-1';
+// Elke plek zijn eigen gebreide wanten
+const MITTENS = {
+  adelfors: 'mitten-1',   // wit met rode ster
+  falun: 'mitten-2',      // Falu-rood met sneeuwvlok
+  lannavaara: 'mitten-3', // grijs met gele stippen
+  kiruna: 'mitten-4',     // groen met rendieren
+};
 import * as audio from './audio.js';
 import { t } from './i18n.js';
 
@@ -946,7 +951,7 @@ export class Pan {
     ctx.translate(x, y);
     ctx.scale(side * s, s);
     ctx.rotate(-this.tilt * 0.3 * side);
-    const img = artImage(MITTEN);
+    const img = artImage(MITTENS[this.opts.location?.key] || 'mitten-1');
     if (img) {
       // gebreide want (rechterhand; links gespiegeld door scale hierboven)
       const h = 100; const w = (img.naturalWidth / img.naturalHeight) * h;
