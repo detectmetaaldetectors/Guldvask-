@@ -144,6 +144,7 @@ const S = {
     'pdesc.copper': 'Wast sneller en er blijft meer in liggen.',
     'pdesc.riffle': 'Ribbels houden het goud vast terwijl het zand wegspoelt.',
     'pdesc.master': 'Handgemaakt in Mora. De beste pan van Zweden.',
+    'pan.xp': 'XP goudpan deluxe', 'pdesc.xp': 'Blauwe profpan met ribbels en een geschubde zeefzone. Wast het snelst en houdt het meeste goud vast.',
     'tool.sieve': 'Grote zeef', 'tdesc.sieve': 'Zeven gaat bijna twee keer zo snel.',
     'tool.loupe': 'Loep', 'tdesc.loupe': 'In de laatste stap zie je goud eerder glinsteren onder het zwarte zand.',
 
@@ -300,6 +301,7 @@ const S = {
     'pdesc.copper': 'Vaskar snabbare och mer stannar kvar.',
     'pdesc.riffle': 'Räfflorna håller kvar guldet medan sanden spolas bort.',
     'pdesc.master': 'Handgjord i Mora. Sveriges bästa vaskpanna.',
+    'pan.xp': 'XP guldpanna deluxe', 'pdesc.xp': 'Blå proffspanna med räfflor och en fjällad siktzon. Vaskar snabbast och håller kvar mest guld.',
     'tool.sieve': 'Stort såll', 'tdesc.sieve': 'Sållningen går nästan dubbelt så fort.',
     'tool.loupe': 'Lupp', 'tdesc.loupe': 'I sista steget ser du guldet glittra tidigare under den svarta sanden.',
 
@@ -456,6 +458,7 @@ const S = {
     'pdesc.copper': 'Washes faster and more stays behind.',
     'pdesc.riffle': 'Riffles hold on to the gold while the sand washes away.',
     'pdesc.master': 'Handmade in Mora. The best pan in Sweden.',
+    'pan.xp': 'XP gold pan deluxe', 'pdesc.xp': 'Blue pro pan with riffles and a scaled sieve zone. Washes fastest and holds on to the most gold.',
     'tool.sieve': 'Large sieve', 'tdesc.sieve': 'Sieving goes almost twice as fast.',
     'tool.loupe': 'Loupe', 'tdesc.loupe': 'In the last step you see gold glitter sooner under the black sand.',
 

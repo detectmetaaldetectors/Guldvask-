@@ -48,15 +48,16 @@ export const PANS = {
   copper: { price: 250,  wash: 1.35, bonus: 1, rim: '#8a4b22', bowl: ['#b8743f', '#6e3a17'] },
   riffle: { price: 800,  wash: 1.7,  bonus: 2, rim: '#20262c', bowl: ['#3c4651', '#161b20'], riffles: true },
   master: { price: 2200, wash: 2.2,  bonus: 3, rim: '#c79a2e', bowl: ['#2d3f52', '#121c27'], riffles: true },
+  xp:     { price: 5000, wash: 2.7,  bonus: 4, rim: '#3a55b0', bowl: ['#4a69c4', '#27408f'], riffles: true }, // prijs, snelheid en bonus nog te bepalen
 };
 
-export const PAN_ORDER = ['tin', 'copper', 'riffle', 'master'];
+export const PAN_ORDER = ['tin', 'copper', 'riffle', 'master', 'xp'];
 for (const k of PAN_ORDER) PANS[k].key = k;
 // Upgrade naar de grote versie van dezelfde pan: de helft van de prijs van de volgende pan.
-// De meesterpan heeft geen volgende pan; die upgrade is 3000 kr (nog te bepalen).
+// De laatste pan (XP goudpan deluxe) heeft geen volgende pan; die upgrade is 5000 kr (nog te bepalen).
 PAN_ORDER.forEach((k, i) => {
   const next = PANS[PAN_ORDER[i + 1]];
-  PANS[k].upgrade = next ? Math.round(next.price / 2) : 3000;
+  PANS[k].upgrade = next ? Math.round(next.price / 2) : 5000;
 });
 
 export const TOOLS = {
