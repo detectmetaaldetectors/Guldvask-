@@ -13,6 +13,36 @@ const ARMS = {
 const SMALL_RATIO = 170 / 278; // kleine pan t.o.v. de grote
 // Grote pan: meer grind per pan, dus meer van alles; zeven en wassen duren wat langer.
 const LARGE = { volume: 1.5, sieveSpeed: 0.75, washSpeed: 0.85, shakeSpeed: 0.8 };
+
+// XP-pan: vier werkzones. Hoeken in graden in de pan zelf, met de klok mee vanaf 12 uur
+// (gemeten op de tekening pan-xp). Rond de pan liggen ze zo: grof, fijn, glad, snakeskin.
+const ZONE_ORDER = ['coarse', 'fine', 'smooth', 'snake'];
+const ZONE_CENTER = { coarse: 199, fine: 301, smooth: 8, snake: 86 };
+const PERFECT_ORDER = ['coarse', 'fine', 'snake', 'smooth']; // 1, 2, 4, 3
+function zoneAtDeg(a) {
+  a = ((a % 360) + 360) % 360;
+  if (a >= 128 && a < 270) return 'coarse';
+  if (a >= 270 && a < 332) return 'fine';
+  if (a >= 44 && a < 128) return 'snake';
+  return 'smooth';
+}
+// Hoe snel iets (per seconde, bij vol kantelen) over de voorrand spoelt als die zone voorop ligt.
+// 60 = meteen weg, zoals bij een gewone pan. Ribbels houden het zware spul vast.
+const EXIT_RATE = {
+  coarse: { sand: 60, black: 12, pebble: 60, flake: 0.8, grain: 0.25, nugget: 0.05, other: 0.4 },
+  fine: { sand: 12, black: 20, pebble: 60, flake: 0.3, grain: 0.15, nugget: 0.05, other: 0.3 },
+  snake: { sand: 0.4, black: 8, pebble: 60, flake: 0.3, grain: 0.15, nugget: 0.05, other: 0.3 },
+  smooth: null, // glad: alles spoelt meteen weg, net als bij een gewone pan
+};
+function partClass(p) {
+  if (p.kind === 'sand' || p.kind === 'black' || p.kind === 'pebble') return p.kind;
+  if (p.type === 'flake' || p.type === 'grain' || p.type === 'nugget') return p.type;
+  return p.type ? 'other' : 'sand';
+}
+// Goudstof (alleen de XP-pan): hoe snel los stof per zone wegspoelt, hoe snel snakeskin het vangt
+// en hoeveel licht zand er hooguit nog mag zijn voordat snakeskin het stof kan vasthouden.
+const DUST = { loose: { coarse: 0.015, fine: 0.015, snake: 0.01, smooth: 0.3 }, catch: 0.3, maxSand: 0.35, wrongOrder: 0.5 };
+function angDiff(a, b) { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
 import * as audio from './audio.js';
 import { t } from './i18n.js';
 
@@ -61,6 +91,8 @@ export class Pan {
     this.sensorTilt = 0;
     this.spin = 0; this.swirlAngle = 0; this.energy = 0; this.dir = 1; this.swirlTotal = 0;
     this.sieveEnergy = 0;
+    this.rot = 0; this.rotTarget = 0; this.dust = null; this.dustPend = null; this.tapKick = 0;
+    this.zoneTime = { coarse: 0, fine: 0, smooth: 0, snake: 0 }; this.zoneOrder = []; this.snakeSpecks = [];
     this.wobX = 0; this.wobY = 0;
     this.pointer = null;
     this.running = false;
@@ -90,6 +122,8 @@ export class Pan {
   }
 
   // Tijdens een pan blijft de maat die je schepte gelden, ook als je in de winkel van pan wisselt.
+  // XP-pan met werkzones (vast vanaf het scheppen, net als de maat)
+  get zones() { return this.stage !== 'empty' && this.panZones !== undefined ? this.panZones : !!this.opts.pan?.zones; }
   get large() { return this.stage !== 'empty' && this.panLarge !== undefined ? this.panLarge : !!this.opts.large; }
   // Straal van de pan die je nu gebruikt; de zeef is altijd even groot als de grote pan.
   get Rp() { return this.large ? this.Rl : this.Rl * SMALL_RATIO; }
@@ -125,6 +159,12 @@ export class Pan {
     if (this.stage !== 'empty') return;
     const o = this.opts; const loc = o.location;
     this.panLarge = !!o.large;
+    this.panZones = !!o.pan.zones;
+    this.rot = 0; this.rotTarget = 0;
+    this.zoneTime = { coarse: 0, fine: 0, smooth: 0, snake: 0 }; this.zoneOrder = [];
+    this.dustPend = null;
+    if (this.panZones) { const pool = randInt(26, 34); this.dust = { pool, loose: pool, held: 0 }; } else this.dust = null;
+    this.snakeSpecks = Array.from({ length: 22 }, () => ({ a: rand(52, 120) * Math.PI / 180, r: rand(0.66, 0.9), s: rand(1.2, 2.2), tw: Math.random() * TAU }));
     const vol = this.panLarge ? LARGE.volume : 1;
     this.grains = [];
     for (let i = 0, n = Math.round(330 * vol); i < n; i++) {
@@ -158,7 +198,8 @@ export class Pan {
       const type = pickWeighted(loc.table);
       if (FINDS[type].kind === 'gold') hasGold = true;
       const f = this.makeFind(type);
-      if (BIG_RELICS.includes(type)) this.sieveFinds.push(f); else this.finds.push(f);
+      // grote schatten en klompjes blijven in de zeef liggen, onder de modder
+      if (BIG_RELICS.includes(type) || type === 'nugget') { if (type === 'nugget') f.dirt = 1; this.sieveFinds.push(f); } else this.finds.push(f);
     }
     if (!hasGold) this.finds.push(this.makeFind('flake'));
     // kleiklonten en wortels voor stap 2
@@ -217,6 +258,16 @@ export class Pan {
       const R = this.R;
       if (this.stage === 'sieve') {
         this.sieveEnergy = Math.min(2, this.sieveEnergy + (d / R) * 1.3);
+      } else if (this.stage === 'stones') {
+        // over een modderige steen wrijven spoelt de modder eraf: dan zie je of het een klompje is
+        for (const f of this.sieveFinds) {
+          if (f.type !== 'nugget' || f.taken || f.discarded || !(f.dirt > 0)) continue;
+          const [fx, fy] = this.toScreen(f.x, f.y);
+          if (Math.hypot(fx - p.x, fy - p.y) < f.s * 2.4 + 18) {
+            f.dirt = Math.max(0, f.dirt - (d / R) * 1.6);
+            if (Math.random() < 0.3) this.splash(fx, fy, 1, '#9fc7d6');
+          }
+        }
       } else if (this.stage === 'soak') {
         // over een kleiklont wrijven maakt hem los
         for (const l of this.lumps) {
@@ -262,7 +313,10 @@ export class Pan {
   get sy() { return 1 - this.tilt * 0.28; }
   get pcx() { return this.cx + this.wobX; }
   get pcy() { return this.cy + this.wobY - this.tilt * this.R * 0.1; }
-  toScreen(x, y) { return [this.pcx + x * this.R, this.pcy + y * this.R * this.sy]; }
+  toScreen(x, y) {
+    if (this.rot) { const c = Math.cos(this.rot); const s = Math.sin(this.rot); const rx = x * c - y * s; y = x * s + y * c; x = rx; }
+    return [this.pcx + x * this.R, this.pcy + y * this.R * this.sy];
+  }
 
   tap(x, y) {
     const near = (list, ok, minR, fac) => {
@@ -281,8 +335,14 @@ export class Pan {
     }
     if (this.stage === 'stones' || this.stage === 'sieve') {
       // een bijzondere vondst ziet eruit als een modderige steen tot je hem oppakt
-      const f = this.stage === 'stones' && near(this.sieveFinds, (s) => !s.taken, 26, 2.2);
-      if (f) { this.take(f, t('pan.notStone')); this.checkStones(); return; }
+      const f = this.stage === 'stones' && near(this.sieveFinds, (s) => !s.taken && !s.discarded, 26, 2.2);
+      if (f) {
+        // een klompje dat nog onder de modder zit, lijkt een steen: dan gooi je het weg
+        if (f.type === 'nugget' && f.dirt > 0.6) this.discardNugget(f);
+        else this.take(f, t('pan.notStone'));
+        this.checkStones();
+        return;
+      }
       const s = near(this.stones, (s) => !s.out, 26, 1.4);
       if (s && this.stage === 'stones') { this.toss(s); this.checkStones(); }
       return;
@@ -297,10 +357,12 @@ export class Pan {
     if (this.stage === 'pan' || this.stage === 'ready') {
       // onder water en zand kun je niets pakken, alleen kiezels eruit pikken
       const p = near(this.pebbles, (p) => !p.out, 26, 1.8);
-      if (p) this.toss(p);
+      if (p) { this.toss(p); return; }
+      if (this.zones) this.tapZone(x, y);
       return;
     }
     if (this.stage === 'reveal') {
+      if (this.dustPend && this.dustPend.sep >= 1 && this.nearDustLine(x, y)) { this.collectDust(); return; }
       const f = near(this.finds, (f) => !f.taken && !f.lost && f.exposure > 0.7, 28, 2.4);
       if (f) { this.take(f); return; }
       const hidden = near(this.finds, (f) => !f.taken && !f.lost, 30, 2.4);
@@ -317,13 +379,27 @@ export class Pan {
   }
 
   tossAllStones() {
-    for (const f of this.sieveFinds) if (!f.taken) this.take(f);
+    for (const f of this.sieveFinds) {
+      if (f.taken || f.discarded) continue;
+      if (f.type === 'nugget' && f.dirt > 0.6) this.discardNugget(f); else this.take(f);
+    }
     for (const s of this.stones) if (!s.out) this.toss(s);
     this.checkStones();
   }
 
+  // Een klompje dat je niet herkende, vliegt samen met de stenen weg.
+  discardNugget(f) {
+    f.discarded = true;
+    const m = f.mud || { pts: shapePoints(10, 0.15), rot: 0, s: f.s * 1.5, c: '#86705a' };
+    const stone = { x: f.x, y: f.y, s: m.s, c: m.c, pts: m.pts, rot: m.rot, out: null };
+    this.stones.push(stone);
+    this.toss(stone);
+    this.lostThisPan++;
+    this.hooks.onNuggetLost?.();
+  }
+
   checkStones() {
-    if (this.stage === 'stones' && this.stones.every((s) => s.out) && this.sieveFinds.every((f) => f.taken)) {
+    if (this.stage === 'stones' && this.stones.every((s) => s.out) && this.sieveFinds.every((f) => f.taken || f.discarded)) {
       clearTimeout(this._st);
       this._st = setTimeout(() => this.fillPan(), 500);
     }
@@ -388,6 +464,8 @@ export class Pan {
     }
     this.tilt = 0; this.touchTilt = 0; this.shake = 0;
     this.swirlTotal = 0;
+    this.rotTarget = this.rot + angDiff(0, this.rot);
+    if (this.zones && this.dust) this.startDust();
     this.setStage('reveal');
   }
 
@@ -405,17 +483,21 @@ export class Pan {
   takeAll() {
     if (this.stage !== 'reveal') return;
     const open = this.finds.filter((f) => !f.taken && !f.lost && f.exposure > 0.7);
-    if (!open.length) { this.hooks.onCovered?.(); return; }
+    const dustReady = this.dustPend && this.dustPend.sep >= 1;
+    if (!open.length && !dustReady) { this.hooks.onCovered?.(); return; }
     for (const f of open) this.take(f);
+    if (dustReady) this.collectDust();
   }
 
   checkDone() {
-    if (this.stage === 'reveal' && this.finds.every((f) => f.taken || f.lost)) {
+    if (this.stage === 'reveal' && !this.dustPend && this.finds.every((f) => f.taken || f.lost)) {
       clearTimeout(this._doneT);
       this._doneT = setTimeout(() => {
+        const zones = this.panZones ? Object.values(this.zoneTime).filter((v) => v > 1.5).length : 0;
         this.grains = []; this.pebbles = []; this.finds = []; this.stones = []; this.lumps = []; this.roots = [];
+        this.dust = null; this.dustPend = null;
         this.setStage('empty');
-        this.hooks.onDone?.({ lost: this.lostThisPan, large: this.panLarge });
+        this.hooks.onDone?.({ lost: this.lostThisPan, large: this.panLarge, zones });
       }, 750);
     }
   }
@@ -427,12 +509,100 @@ export class Pan {
     }
   }
 
+  // ---------- XP-pan: zones en goudstof ----------
+  zoneAtTop() { return zoneAtDeg(-this.rot * 180 / Math.PI); }
+  zoneTarget() { return zoneAtDeg(-this.rotTarget * 180 / Math.PI); }
+  setZone(key) {
+    const want = -ZONE_CENTER[key] * Math.PI / 180;
+    this.rotTarget = this.rot + angDiff(want, this.rot);
+  }
+  /** Draai een zone verder: dir +1 = met de klok mee (↷), -1 = tegen de klok in (↶). */
+  turnStep(dir) {
+    const cur = zoneAtDeg(-this.rotTarget * 180 / Math.PI);
+    this.setZone(ZONE_ORDER[(ZONE_ORDER.indexOf(cur) - dir + 4) % 4]);
+  }
+  /** Tik op een zone van de rand: die zone draait naar boven. */
+  tapZone(x, y) {
+    const dx = x - this.pcx; const dy = (y - this.pcy) / this.sy;
+    const r = Math.hypot(dx, dy) / this.R;
+    if (r < 0.6 || r > 1.12) return;
+    this.setZone(zoneAtDeg(Math.atan2(dx, -dy) * 180 / Math.PI - this.rot * 180 / Math.PI));
+  }
+  // Het stof zit los in het zand en spoelt makkelijk weg. Snakeskin vangt het, maar pas als het
+  // meeste lichte zand weg is (eerst grof, dan fijn). De gladde zone spoelt los stof snel weg.
+  updateDust(f, sand, dt) {
+    const zk = this.zoneAtTop();
+    this.zoneTime[zk] += dt * f;
+    if (this.zoneTime[zk] > 0.4 && !this.zoneOrder.includes(zk)) this.zoneOrder.push(zk);
+    const D = this.dust;
+    D.loose *= Math.exp(-DUST.loose[zk] * f * dt);
+    if (zk === 'snake' && f > 0.05 && sand <= DUST.maxSand) {
+      const mv = D.loose * (1 - Math.exp(-DUST.catch * (1 - 0.6 * f) * dt));
+      D.loose -= mv; D.held += mv;
+    }
+    if (zk === 'smooth') D.held *= Math.exp(-(f > 0.8 ? 0.1 : 0.01) * f * dt);
+  }
+  startDust() {
+    const D = this.dust;
+    const perfect = PERFECT_ORDER.every((z, i) => this.zoneOrder[i] === z);
+    // alleen stof dat snakeskin echt vasthoudt, blijft over; los stof spoelt bij het optillen weg
+    const n = Math.round(D.held * (perfect ? 1 : DUST.wrongOrder));
+    this.dustResult = { n, perfect, order: [...this.zoneOrder] };
+    if (n < 2) return;
+    const line = [];
+    const cnt = Math.min(64, Math.max(20, Math.round(n * 2.2)));
+    for (let i = 0; i < cnt; i++) {
+      const u = (i / (cnt - 1)) * 2 - 1;
+      line.push({ x: u * 0.42 + rand(-0.012, 0.012), y: 0.16 + 0.09 * u * u + rand(-0.018, 0.018), s: rand(1.8, 3.0), c: Math.random() < 0.5 ? '#f4c84a' : '#ffe08a', tw: Math.random() * TAU });
+    }
+    const cover = [];
+    for (let i = 0; i < 70; i++) {
+      const u = rand(-1.05, 1.05);
+      const hx = u * 0.42 + rand(-0.03, 0.03); const hy = 0.16 + 0.09 * u * u + rand(-0.05, 0.05);
+      const side = Math.random() < 0.5 ? -1 : 1;
+      cover.push({ hx, hy, ax: hx * 1.08, ay: hy + side * rand(0.16, 0.36), s: rand(1.6, 2.6), c: i % 2 ? '#24211e' : '#34302b' });
+    }
+    this.dustPend = { n, sep: 0, line, cover, lastTap: -9, run: 0, loose: false };
+    this.hooks.onDustFound?.(n);
+  }
+  /** Eén tik tegen de rand (sensor of knop). Snelle tikjes achter elkaar schudden het goud los. */
+  registerTap() {
+    const D = this.dustPend;
+    if (!D || this.stage !== 'reveal' || D.sep >= 1) return false;
+    const gap = this.time - D.lastTap;
+    D.lastTap = this.time;
+    D.run = gap < 0.45 ? D.run + 1 : 1;
+    // drie reeksen van een stuk of tien snelle tikjes zijn genoeg
+    D.sep = Math.min(1, D.sep + (gap < 0.45 ? 0.036 : 0.02));
+    this.tapKick = 1;
+    const [x, y] = this.toScreen(0, 0.2);
+    this.splash(x + rand(-40, 40), y, 3, '#2a2622');
+    audio.thud();
+    audio.buzz(6);
+    if (D.sep >= 1 && !D.loose) { D.loose = true; audio.chime(); this.hooks.onDustLoose?.(); }
+    return true;
+  }
+  nearDustLine(x, y) {
+    return this.dustPend.line.some((p) => { const [px, py] = this.toScreen(p.x, p.y); return Math.hypot(px - x, py - y) < 26; });
+  }
+  collectDust() {
+    const D = this.dustPend;
+    if (!D || D.sep < 1) return;
+    const [x, y] = this.toScreen(0, 0.2);
+    this.hooks.onCollect?.('dust', D.n);
+    this.floaters.push({ x, y: y - 10, text: `+ ${D.n} ${t('find.dust')}`, t: 0, rare: true });
+    audio.plink('rare');
+    audio.buzz([10, 40, 20]);
+    this.dustPend = null;
+    this.checkDone();
+  }
+
   // Meters voor het scherm: hoe goed het goud gezakt is en hoeveel licht zand er nog is.
   meters() {
     const gold = this.finds.filter((f) => f.gold && !f.taken && !f.lost && !f.inLump);
     const settled = gold.length ? 1 - gold.reduce((s, f) => s + f.z, 0) / gold.length : 1;
     const sand = this.grains.filter((g) => g.kind === 'sand').length;
-    return { settled: clamp(settled, 0, 1), sand: clamp(sand / (this.initialSand || 1), 0, 1), tilt: this.tilt };
+    return { settled: clamp(settled, 0, 1), sand: clamp(sand / (this.initialSand || 1), 0, 1), tilt: this.tilt, dust: this.dustPend ? this.dustPend.sep : null };
   }
 
 
@@ -443,22 +613,30 @@ export class Pan {
     const st = this.stage;
     const sensorShake = this.sensorShake || 0;
     this.sensorShake = 0;
+    // de pan draait rustig naar de gekozen zone
+    if (this.rot !== this.rotTarget) {
+      const d = angDiff(this.rotTarget, this.rot);
+      this.rot = Math.abs(d) < 1e-3 ? this.rotTarget : this.rot + d * Math.min(1, dt * 7);
+    }
 
     if (st === 'sieve') {
       if (this.holdSieve) this.sieveEnergy = Math.min(1.4, this.sieveEnergy + dt * 3);
       this.sieveEnergy = Math.min(2, this.sieveEnergy + sensorShake);
       this.sieveEnergy *= Math.exp(-dt * 2.5);
       const E = this.sieveEnergy;
-      const speed = (o.sieve ? 2.2 : 1.2) * E * (this.large ? LARGE.sieveSpeed : 1);
+      const speed = (o.xpSieve ? 3.0 : o.sieve ? 2.2 : 1.2) * E * (this.large ? LARGE.sieveSpeed : 1);
       let fallen = 0;
       for (const g of this.grains) {
         if (g.fall === null && Math.random() < speed * dt * 0.9) g.fall = 0;
         if (g.fall !== null) { g.fall += dt; fallen++; }
         else { g.x += (Math.random() - 0.5) * E * 0.01; g.y += (Math.random() - 0.5) * E * 0.01; }
       }
+      // bij het zeven spoelt de modder langzaam van een klompje af
+      const frac = fallen / this.grains.length;
+      for (const f of this.sieveFinds) if (f.type === 'nugget' && !f.taken) f.dirt = Math.min(f.dirt, 1 - 0.38 * Math.min(1, frac / 0.93));
       this.wobX = Math.sin(this.time * 28) * Math.min(5, E * 4);
       this.wobY = 0;
-      if (fallen / this.grains.length > 0.93) {
+      if (frac > 0.93) {
         for (const g of this.grains) if (g.fall === null) g.fall = 0;
         this.setStage('stones');
       }
@@ -480,6 +658,9 @@ export class Pan {
       this.wobX = Math.sin(this.time * 32) * Math.min(7, S * 5);
       this.wobY = 0;
       const wash = 0.55 * o.pan.wash * (this.large ? LARGE.washSpeed : 1);
+      const zonesOn = this.zones;
+      // het water stroomt op het scherm naar boven; in de (gedraaide) pan is dat een andere richting
+      const sinR = Math.sin(this.rot); const cosR = Math.cos(this.rot);
       const strat = 0.65 * (o.pan.riffles ? 1.2 : 1) * (this.large ? LARGE.shakeSpeed : 1);
 
       const move = (p, isFind) => {
@@ -491,7 +672,8 @@ export class Pan {
         }
         if (f > 0) {
           const mob = (p.w ?? 1) * (0.12 + 0.88 * p.z * p.z) * (p.k || 1);
-          p.y -= f * mob * wash * dt;
+          const v = f * mob * wash * dt;
+          p.x -= v * sinR; p.y -= v * cosR;
           p.x += (Math.random() - 0.5) * f * 0.01;
           // wegspoelen van de bovenlaag woelt alles een beetje om
           const mixTo = p.kind === 'sand' ? 0.45 : 0.4;
@@ -499,7 +681,12 @@ export class Pan {
         }
         const r2 = p.x * p.x + p.y * p.y;
         if (r2 > 0.92 * 0.92) {
-          if (f > 0.05 && p.y < -0.3) return true; // over de voorrand weggespoeld
+          if (f > 0.05 && p.x * sinR + p.y * cosR < -0.3) {
+            // over de voorrand weggespoeld; bij de XP-pan houden de ribbels zwaar spul vast
+            const rates = zonesOn ? EXIT_RATE[zoneAtDeg(Math.atan2(p.x, -p.y) * 180 / Math.PI)] : null;
+            const rate = rates ? rates[partClass(p)] : 60;
+            if (rate >= 60 || Math.random() < 1 - Math.exp(-rate * f * dt)) return true;
+          }
           const r = Math.sqrt(r2);
           p.x *= 0.92 / r; p.y *= 0.92 / r;
         }
@@ -533,11 +720,12 @@ export class Pan {
       // water stroomt over de voorrand
       if (f > 0.1 && Math.random() < f * 0.9) {
         const a = -Math.PI / 2 + rand(-0.7, 0.7);
-        const [x, y] = this.toScreen(Math.cos(a), Math.sin(a));
+        const x = this.pcx + Math.cos(a) * this.R; const y = this.pcy + Math.sin(a) * this.R * this.sy;
         this.fx.push({ x, y, vx: Math.cos(a) * 30, vy: -rand(40, 110), life: rand(0.4, 0.7), t: 0, c: 'rgba(200,235,245,0.8)', s: rand(2, 4) });
       }
       audio.setSwirl(Math.min(1, S * 0.7 + f));
       const m = this.meters();
+      if (zonesOn && this.dust) this.updateDust(f, m.sand, dt);
       const ready = m.sand < 0.12 && !this.pebbles.some((p) => !p.out);
       if (ready && st === 'pan') this.setStage('ready');
       else if (!ready && st === 'ready') this.setStage('pan');
@@ -549,6 +737,11 @@ export class Pan {
       this.swirlAngle += this.spin * dt;
       this.wobX = Math.cos(this.swirlAngle * 1.3) * Math.min(5, E * 3);
       this.wobY = Math.sin(this.swirlAngle * 1.3) * Math.min(5, E * 3);
+      this.tapKick *= Math.exp(-dt * 14);
+      this.wobY += Math.sin(this.time * 70) * 3 * this.tapKick;
+      // stopt het tikken, dan zakt het zwarte zand langzaam terug over het stof
+      const D = this.dustPend;
+      if (D && D.sep < 1 && this.time - D.lastTap > 1.5) D.sep = Math.max(0, D.sep - 0.015 * dt);
       for (const g of this.grains) {
         if (g.fadeOut) { g.a -= dt * 1.6; continue; }
         const r = Math.hypot(g.x, g.y); let th = Math.atan2(g.y, g.x);
@@ -717,7 +910,7 @@ export class Pan {
     ctx.beginPath(); ctx.arc(x, y + 6, R * 1.0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#26333a';
     ctx.beginPath(); ctx.arc(x, y + 6, R * 0.92, 0, TAU); ctx.fill();
-    const sieveImg = artImage('sieve-top');
+    const sieveImg = artImage(this.opts.xpSieve ? 'sieve-xp' : 'sieve-top');
     if (sieveImg) {
       // geschilderde zeef: houten ring met gaas, de gaatjes zijn doorzichtig
       ctx.drawImage(sieveImg, x - R * 1.18, y - R * 1.18, R * 2.36, R * 2.36);
@@ -760,10 +953,20 @@ export class Pan {
     }
     // een bijzondere vondst in de zeef zit onder de modder en lijkt op een steen
     for (const fd of this.sieveFinds || []) {
-      if (fd.taken) continue;
+      if (fd.taken || fd.discarded) continue;
       if (!fd.mud) fd.mud = { pts: shapePoints(10, 0.15), rot: Math.random() * TAU, s: fd.s * 1.5, c: '#86705a' };
       const [fx, fy] = this.toScreen(fd.x, fd.y);
       this.drawStone(fd.mud, fx, fy);
+      // een klompje komt tevoorschijn naarmate de modder eraf spoelt
+      if (fd.type === 'nugget') {
+        const a = clamp((0.85 - (fd.dirt ?? 0)) / 0.5, 0, 1);
+        if (a > 0) {
+          const { ctx } = this;
+          ctx.globalAlpha = a; this.drawFind(fd, fx, fy, 1.25); ctx.globalAlpha = 1;
+          const tw = (Math.sin(this.time * 5 + fd.glint) + 1) / 2;
+          star(ctx, fx + fd.s * 0.6, fy - fd.s * 0.6, (5 + fd.s) * (0.5 + tw * 0.6) * a, `rgba(255,248,210,${0.85 * a * (0.4 + tw * 0.6)})`);
+        }
+      }
     }
   }
 
@@ -805,7 +1008,7 @@ export class Pan {
     if (img) {
       // geschilderde pan, platgedrukt als hij gekanteld wordt
       ctx.save();
-      ctx.translate(x, y); ctx.scale(1, sy);
+      ctx.translate(x, y); ctx.scale(1, sy); ctx.rotate(this.rot);
       ctx.drawImage(img, -R * 1.12, -R * 1.12, R * 2.24, R * 2.24);
       ctx.restore();
     } else {
@@ -836,6 +1039,17 @@ export class Pan {
         this.drawFind(fd, px, py, 1);
       }
       ctx.globalAlpha = 1;
+      const D = this.dustPend;
+      if (D) {
+        const e = D.sep * D.sep * (3 - 2 * D.sep);
+        for (const p of D.line) {
+          const [px, py] = this.toScreen(p.x, p.y);
+          ctx.globalAlpha = 0.25 + 0.75 * e;
+          ctx.fillStyle = p.c;
+          ctx.fillRect(px - p.s / 2, py - p.s / 2, p.s, p.s);
+        }
+        ctx.globalAlpha = 1;
+      }
     }
     const items = [];
     for (const g of this.grains) items.push(g);
@@ -852,6 +1066,33 @@ export class Pan {
       }
     }
     ctx.globalAlpha = 1;
+
+    // zwart zand dat bij het tikken opzij schuift, en daarna glinstert de gouden lijn
+    if (st === 'reveal' && this.dustPend) {
+      const D = this.dustPend; const e = D.sep * D.sep * (3 - 2 * D.sep);
+      for (const c of D.cover) {
+        const [px, py] = this.toScreen(c.hx + (c.ax - c.hx) * e, c.hy + (c.ay - c.hy) * e);
+        ctx.fillStyle = c.c; ctx.fillRect(px - c.s / 2, py - c.s / 2, c.s, c.s);
+      }
+      if (D.sep >= 1) {
+        for (const p of D.line) {
+          const tw = (Math.sin(this.time * 4 + p.tw) + 1) / 2;
+          if (tw > 0.9) { const [px, py] = this.toScreen(p.x, p.y); star(ctx, px, py, 5 * tw, 'rgba(255,250,220,0.85)'); }
+        }
+      }
+    }
+    // stof dat snakeskin vasthoudt, glinstert tussen de schubben
+    if (this.dust && this.dust.held > 0.5 && (st === 'pan' || st === 'ready')) {
+      const cnt = Math.ceil(this.snakeSpecks.length * Math.min(1, this.dust.held / this.dust.pool));
+      for (let i = 0; i < cnt; i++) {
+        const sp = this.snakeSpecks[i];
+        const [px, py] = this.toScreen(Math.sin(sp.a) * sp.r, -Math.cos(sp.a) * sp.r);
+        const tw = (Math.sin(this.time * 3 + sp.tw) + 1) / 2;
+        ctx.fillStyle = `rgba(250,212,90,${0.6 + tw * 0.4})`;
+        ctx.fillRect(px - sp.s / 2, py - (sp.s * sy) / 2, sp.s, sp.s * sy);
+        if (tw > 0.93) star(ctx, px, py, 4, 'rgba(255,250,220,0.8)');
+      }
+    }
 
     // glinsters
     if (st === 'reveal') {

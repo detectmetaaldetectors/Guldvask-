@@ -1,6 +1,7 @@
 // Alles wat in het spel te vinden, te kopen en te bezoeken is. Teksten staan in i18n.js.
 
 export const FINDS = {
+  dust:      { sv: 'guldstoft',    price: 3,   kind: 'gold',  color: '#f6d05a', size: [1.6, 2.2] },
   flake:     { sv: 'guldflaga',    price: 6,   kind: 'gold',  color: '#f4c84a', size: [2.6, 3.6] },
   grain:     { sv: 'guldkorn',     price: 26,  kind: 'gold',  color: '#f2bd3a', size: [4.2, 5.6] },
   nugget:    { sv: 'guldklimp',    price: 150, kind: 'gold',  color: '#efb52c', size: [8, 11] },
@@ -15,7 +16,7 @@ export const FINDS = {
   meteorite: { sv: 'meteorit',     price: 320, kind: 'relic', color: '#55504a', size: [7, 9] },
 };
 
-export const FIND_ORDER = ['flake', 'grain', 'nugget', 'garnet', 'quartz', 'amethyst', 'copper', 'magnetite', 'fossil', 'coin', 'bead', 'meteorite'];
+export const FIND_ORDER = ['dust', 'flake', 'grain', 'nugget', 'garnet', 'quartz', 'amethyst', 'copper', 'magnetite', 'fossil', 'coin', 'bead', 'meteorite'];
 
 export const LOCATIONS = {
   adelfors: {
@@ -48,7 +49,7 @@ export const PANS = {
   copper: { price: 250,  wash: 1.35, bonus: 1, rim: '#8a4b22', bowl: ['#b8743f', '#6e3a17'] },
   riffle: { price: 800,  wash: 1.7,  bonus: 2, rim: '#20262c', bowl: ['#3c4651', '#161b20'], riffles: true },
   master: { price: 2200, wash: 2.2,  bonus: 3, rim: '#c79a2e', bowl: ['#2d3f52', '#121c27'], riffles: true },
-  xp:     { price: 5000, wash: 2.7,  bonus: 4, rim: '#3a55b0', bowl: ['#4a69c4', '#27408f'], riffles: true }, // prijs, snelheid en bonus nog te bepalen
+  xp:     { price: 5000, wash: 2.7,  bonus: 4, rim: '#3a55b0', bowl: ['#4a69c4', '#27408f'], riffles: true, zones: true }, // prijs, snelheid en bonus nog te bepalen
 };
 
 export const PAN_ORDER = ['tin', 'copper', 'riffle', 'master', 'xp'];
@@ -63,6 +64,7 @@ PAN_ORDER.forEach((k, i) => {
 export const TOOLS = {
   sieve: { sv: 'stort såll', price: 150 },
   loupe: { sv: 'lupp', price: 300 },
+  xpsieve: { sv: 'XP-klassificerare', price: 0, bundled: 'xp' }, // hoort bij de XP-pan, niet los te koop
 };
 
 export const FURNITURE = [

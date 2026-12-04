@@ -16,7 +16,7 @@ const SAVE_KEY = 'lilla-guldbacken-v1';
 const fresh = () => ({
   kr: 0, day: 1, t: 0.03, loc: 'adelfors', unlocked: ['adelfors'], pan: 'tin', pans: ['tin'], large: [], tools: [],
   inv: {}, seen: {}, owned: [], stats: { pans: 0, earned: 0, gold: 0 }, sound: true, vib: true,
-  introDone: false, eveningWarned: false, lateWarned: false, motion: false,
+  introDone: false, eveningWarned: false, lateWarned: false, motion: false, tapSens: 'mid',
 });
 
 let state = load();
@@ -108,7 +108,7 @@ const pan = new Pan($('#pan'), {
   getOptions: () => {
     const loc = LOCATIONS[state.loc];
     return {
-      location: loc, pan: PANS[state.pan], large: state.large.includes(state.pan), sieve: state.tools.includes('sieve'), loupe: state.tools.includes('loupe'),
+      location: loc, pan: PANS[state.pan], large: state.large.includes(state.pan), sieve: state.tools.includes('sieve'), xpSieve: state.tools.includes('xpsieve'), loupe: state.tools.includes('loupe'),
       night: nightAmount(state.t), water: WATER[loc.scene],
     };
   },
@@ -119,9 +119,9 @@ const pan = new Pan($('#pan'), {
     if (Date.now() - lastCoveredToast > 2500) { lastCoveredToast = Date.now(); toast(t('toast.covered')); }
   },
   onEmptyTap: () => doScoop(),
-  onCollect: (type) => {
-    state.inv[type] = (state.inv[type] || 0) + 1;
-    if (FINDS[type].kind === 'gold') state.stats.gold++;
+  onCollect: (type, n = 1) => {
+    state.inv[type] = (state.inv[type] || 0) + n;
+    if (FINDS[type].kind === 'gold') state.stats.gold += n;
     if (!state.seen[type]) {
       state.seen[type] = true;
       toast(t('toast.newFind', { name: findName(type) + svTag(FINDS[type].sv) }));
@@ -129,9 +129,13 @@ const pan = new Pan($('#pan'), {
     save();
     renderTop();
   },
-  onDone: ({ large } = {}) => {
+  onNuggetLost: () => toast(t('toast.nuggetLost')),
+  onDustFound: () => toast(state.motion && sensorSeen ? t('toast.dustSensor') : t('toast.dustButton')),
+  onDustLoose: () => { toast(t('toast.dustLoose')); renderControls(); },
+  onDone: ({ large, zones } = {}) => {
     state.stats.pans++;
-    state.t = Math.min(1, state.t + (large ? 0.08 : 0.065));
+    // XP-pan: elke extra zone die je echt gebruikt, kost wat dagtijd
+    state.t = Math.min(1, state.t + (large ? 0.08 : 0.065) + 0.02 * Math.max(0, (zones || 0) - 1));
     if (state.t >= 0.84 && !state.eveningWarned) {
       state.eveningWarned = true;
       toast(t('toast.evening'));
@@ -193,7 +197,7 @@ function renderControls() {
     c.innerHTML = `${steps}<button class="btn big swirl" id="b-h">${t('ctl.knead')}</button>`;
     holdButton($('#b-h'), 'holdKnead');
   } else if (st === 'pan') {
-    c.innerHTML = `${steps}<div class="meters">
+    c.innerHTML = `${steps}${zoneRow()}<div class="meters">
         <div class="meter"><span>${t('ctl.mSettled')}</span><div class="bar"><i id="m-settled"></i></div></div>
         <div class="meter"><span>${t('ctl.mSand')}</span><div class="bar sand"><i id="m-sand"></i></div></div>
       </div>
@@ -207,17 +211,47 @@ function renderControls() {
     }
     updateMeters(pan.meters());
   } else if (st === 'ready') {
-    c.innerHTML = `${steps}<button class="btn gold big" id="b-lift">${t('ctl.lift')}</button>`;
+    c.innerHTML = `${steps}${zoneRow()}<button class="btn gold big" id="b-lift">${t('ctl.lift')}</button>`;
     $('#b-lift').onclick = () => pan.liftPan();
   } else if (st === 'reveal') {
-    c.innerHTML = `${steps}<button class="btn gold big" id="b-all">${t('ctl.takeAll')}</button>`;
+    // goudstof: eerst met snelle tikjes los van het zwarte zand krijgen
+    const D = pan.dustPend;
+    const tapBtn = !state.motion || !sensorSeen;
+    const dustUi = D && D.sep < 1 ? `<div class="meters one"><div class="meter"><span>${t('ctl.dustMeter')}</span><div class="bar dust"><i id="m-dust"></i></div></div></div>
+      ${tapBtn ? `<button class="btn big tap" id="b-tap">${t('ctl.tap')}</button>` : ''}` : '';
+    c.innerHTML = `${steps}${dustUi}<button class="btn gold big ${dustUi ? 'gap' : ''}" id="b-all">${t('ctl.takeAll')}</button>`;
     $('#b-all').onclick = () => pan.takeAll();
+    const tb = $('#b-tap');
+    if (tb) {
+      tb.addEventListener('pointerdown', (e) => { e.preventDefault(); audio.unlock(); pan.registerTap(); tb.classList.add('down'); updateMeters(pan.meters()); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => tb.addEventListener(ev, () => tb.classList.remove('down')));
+      tb.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+    updateMeters(pan.meters());
   }
+  const rl = $('#b-rotl'); const rr = $('#b-rotr');
+  if (rl) rl.onclick = () => { pan.turnStep(-1); updateZoneName(); };
+  if (rr) rr.onclick = () => { pan.turnStep(1); updateZoneName(); };
   const mb = $('#b-motion');
   if (mb) mb.onclick = () => { if (state.motion) disableMotion(); else enableMotion(false); renderControls(); };
 }
 
+// XP-pan: welke zone staat bovenaan (daar stroomt het water overheen)
+function zoneRow() {
+  if (!pan.zones) return '';
+  return `<div class="zone-row"><button class="btn rot" id="b-rotl" aria-label="${t('ctl.rotateL')}">↶</button>
+    <span class="zone-name" id="zone-name">${t('ctl.zoneTop', { zone: t('zone.' + pan.zoneTarget()) })}</span>
+    <button class="btn rot" id="b-rotr" aria-label="${t('ctl.rotateR')}">↷</button></div>`;
+}
+function updateZoneName() {
+  const z = $('#zone-name');
+  if (z) z.textContent = t('ctl.zoneTop', { zone: t('zone.' + pan.zoneTarget()) });
+}
+
 function updateMeters(m) {
+  updateZoneName();
+  const dm = $('#m-dust');
+  if (dm && m.dust != null) dm.style.width = `${Math.round(m.dust * 100)}%`;
   const a = $('#m-settled'); const b = $('#m-sand');
   if (!a || !b) return;
   a.style.width = `${Math.round(m.settled * 100)}%`;
@@ -229,6 +263,10 @@ function updateMeters(m) {
 let motionOn = false;
 let baseBeta = null;
 let lastAcc = null;
+let sensorSeen = false;
+let lastTapAt = 0;
+// Tik-gevoeligheid: hoe hard een schokje moet zijn om als tik te tellen (m/s²). Instelbaar in de rugzak.
+const TAP_LEVEL = { low: 9, mid: 6, high: 4 };
 function onMotion(e) {
   const a = e.acceleration;
   let x; let y; let z;
@@ -240,6 +278,13 @@ function onMotion(e) {
     x = g.x - lastAcc.x; y = g.y - lastAcc.y; z = g.z - lastAcc.z;
   }
   const mag = Math.hypot(x, y, z);
+  if (!sensorSeen) { sensorSeen = true; if (pan.dustPend) renderControls(); }
+  // laatste stap met goudstof: korte schokjes tellen als tikken tegen de rand
+  if (pan.dustPend && pan.phase === 'reveal') {
+    const now = performance.now();
+    if (mag > (TAP_LEVEL[state.tapSens] || TAP_LEVEL.mid) && now - lastTapAt > 90) { lastTapAt = now; pan.registerTap(); updateMeters(pan.meters()); }
+    return;
+  }
   if (mag > 3) pan.sensorShake = (pan.sensorShake || 0) + Math.min(0.5, (mag - 3) * 0.04);
 }
 function onOrient(e) {
@@ -386,6 +431,7 @@ function renderDorp() {
       Object.entries(TOOLS).map(([k, tl]) => {
         const own = state.tools.includes(k);
         return `<li class="row"><img class="shop-ico" src="${art('tool-' + k)}" alt="" width="40" height="40"><div class="grow"><b>${t(`tool.${k}`)}</b>${svTag(tl.sv)}<small>${t(`tdesc.${k}`)}</small></div>${own ? `<span class="tag">${t('shop.have')}</span>`
+          : tl.bundled ? `<span class="tag">${t('shop.withXp')}</span>`
           : `<button class="btn small ${state.kr >= tl.price ? 'primary' : ''}" data-buytool="${k}" ${state.kr < tl.price ? 'disabled' : ''}>${kr(tl.price)}</button>`}</li>`;
       }).join('') + '</ul>';
   } else if (shopTab === 'snickare') {
@@ -410,13 +456,16 @@ function renderDorp() {
   return keepScroll;
 }
 
+// 'Blikken pan' -> 'blikken pan', maar 'XP goudpan' blijft 'XP goudpan'
+const lowerFirst = (name) => name.replace(/^([A-ZÅÄÖ])(?![A-ZÅÄÖ])/, (c) => c.toLowerCase());
+
 // Upgrades: een grote versie van een pan die je al hebt
 function upgradeRows() {
   const todo = PAN_ORDER.filter((k) => state.pans.includes(k) && !state.large.includes(k));
   if (!todo.length) return '';
   return `<h3>${t('shop.upgrades')}</h3><ul class="list">` + todo.map((k) => {
     const price = PANS[k].upgrade;
-    return `<li class="row"><img class="shop-ico big" src="${art('pan-' + k)}" alt="" width="48" height="48"><div class="grow"><b>${t('shop.largeName', { name: t(`pan.${k}`).toLowerCase() })}</b><small>${t('shop.largeDesc')}</small></div>
+    return `<li class="row"><img class="shop-ico big" src="${art('pan-' + k)}" alt="" width="48" height="48"><div class="grow"><b>${t('shop.largeName', { name: lowerFirst(t(`pan.${k}`)) })}</b><small>${t('shop.largeDesc')}</small></div>
       <button class="btn small ${state.kr >= price ? 'primary' : ''}" data-upgrade="${k}" ${state.kr < price ? 'disabled' : ''}>${kr(price)}</button></li>`;
   }).join('') + '</ul>';
 }
@@ -438,13 +487,17 @@ $('#s-dorp').addEventListener('click', (e) => {
   else if ('sellall' in d) sell(Object.keys(state.inv));
   else if (d.buypan) {
     const p = PANS[d.buypan];
-    if (pay(p.price)) { state.pans.push(d.buypan); state.pan = d.buypan; toast(t('toast.boughtPan', { name: t(`pan.${d.buypan}`) })); audio.chime(); }
+    if (pay(p.price)) {
+      state.pans.push(d.buypan); state.pan = d.buypan; toast(t('toast.boughtPan', { name: t(`pan.${d.buypan}`) })); audio.chime();
+      // bij de XP-pan hoort de XP-classifier
+      if (d.buypan === 'xp' && !state.tools.includes('xpsieve')) { state.tools.push('xpsieve'); setTimeout(() => toast(t('toast.xpSieve')), 900); }
+    }
   } else if (d.upgrade) {
     if (!state.large.includes(d.upgrade) && pay(PANS[d.upgrade].upgrade)) {
       state.large.push(d.upgrade);
       audio.chime();
       audio.buzz(15);
-      toast(t('toast.upgraded', { name: t(`pan.${d.upgrade}`).toLowerCase() }));
+      toast(t('toast.upgraded', { name: lowerFirst(t(`pan.${d.upgrade}`)) }));
     }
   } else if (d.equip) { state.pan = d.equip; toast(t('toast.usePan', { name: t(`pan.${d.equip}`) })); }
   else if (d.buytool) {
@@ -570,6 +623,7 @@ function renderRugzak() {
       <p class="label">${t('bag.language')}</p>
       ${langPicker('lang-bag')}
       <button class="btn wide" id="b-sound">${state.sound ? t('bag.soundOn') : t('bag.soundOff')}</button>
+      ${typeof DeviceMotionEvent !== 'undefined' && navigator.maxTouchPoints > 0 ? `<button class="btn wide" id="b-tapsens">📳 ${t('bag.tapSens', { level: t('sens.' + (state.tapSens || 'mid')) })}</button>` : ''}
       ${'vibrate' in navigator ? `<button class="btn wide" id="b-vib">${state.vib !== false ? t('bag.vibOn') : t('bag.vibOff')}</button>` : ''}
       ${isStandalone() ? '' : `<button class="btn wide" id="b-install">${t('bag.install')}</button>`}
       <button class="btn wide danger" id="b-reset">${t('bag.reset')}</button>
@@ -577,6 +631,8 @@ function renderRugzak() {
     </div>`;
   bindLangPicker($('#lang-bag'));
   $('#b-sound').onclick = () => { state.sound = !state.sound; audio.setMuted(!state.sound); save(); renderRugzak(); };
+  const ts = $('#b-tapsens');
+  if (ts) ts.onclick = () => { const order = ['low', 'mid', 'high']; state.tapSens = order[(order.indexOf(state.tapSens || 'mid') + 1) % 3]; save(); renderRugzak(); };
   const vb = $('#b-vib');
   if (vb) vb.onclick = () => { state.vib = state.vib === false; audio.setVibrate(state.vib); audio.buzz(20); save(); renderRugzak(); };
   $('#b-help2').onclick = openHelp;

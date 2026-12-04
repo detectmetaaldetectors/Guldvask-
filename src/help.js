@@ -27,7 +27,7 @@ const NL = {
       </ul>
       <p>Echte goudzoekers in Zweden doen het precies zo, al eeuwenlang. Het spel volgt dezelfde vijf stappen.</p>
       <h4>1 · Zeven</h4>
-      <p>Het grind gaat eerst door de zeef. Wrijf over de zeef of houd <b>Schud de zeef</b> vast. Het fijne grind valt in je pan en de grote stenen blijven liggen. Tik de stenen weg, maar kijk wel goed: er zit soms iets moois tussen. Tik je op een vondst, dan bewaar je hem.</p>
+      <p>Het grind gaat eerst door de zeef. Wrijf over de zeef of houd <b>Schud de zeef</b> vast. Het fijne grind valt in je pan en de grote stenen blijven liggen. Tik de stenen weg, maar kijk wel goed: een goudklompje zit eerst onder de modder en lijkt op een steen. Hoe langer je zeeft, hoe meer modder eraf spoelt en hoe meer het gaat glimmen. Tik je op een vondst, dan bewaar je hem.</p>
       <h4>2 · Klei</h4>
       <p>In het echt houdt klei het goud vast, dus die moet eerst kapot. Tik op de <b>kleiklonten</b> tot ze uit elkaar vallen en trek de <b>wortels</b> eruit. Je kunt ook <b>Kneed de klei</b> vasthouden.</p>
       <h4>3 · Schudden</h4>
@@ -44,19 +44,22 @@ const NL = {
         <li><b>Snel heen en weer vegen</b>: schudden.</li>
         <li><b>Omhoog vegen en vasthouden</b>: kantelen en spoelen. Laat je los, dan ligt de pan weer plat.</li>
         <li><b>Tikken</b>: stenen weggooien, klei fijnknijpen, wortels en kiezels eruit halen, vondsten oppakken.</li>
+        <li><b>Wrijven over een steen in de zeef</b>: spoelt de modder eraf. Zo zie je of het eigenlijk een klompje is.</li>
         <li><b>Rondjes draaien</b>: in de laatste stap het zwarte zand opzij schuiven.</li>
       </ul>
       <h4>Knoppen onder de pan</h4>
       <ul>
         <li><b>🪣 Schep grind in de zeef</b>: je begint een nieuwe pan.</li>
         <li><b>Houd vast</b>-knoppen (zeef, klei, Schud, Kantel) werken zolang je je vinger erop houdt. Je kunt ze afwisselen met vegen.</li>
-        <li><b>🪨 Gooi de stenen weg</b>: in één keer alle grote stenen van de zeef. Vondsten op de zeef bewaar je daarbij vanzelf.</li>
+        <li><b>🪨 Gooi de stenen weg</b>: in één keer alle grote stenen van de zeef. Fossielen en andere schatten bewaar je daarbij vanzelf, maar een klompje dat nog onder de modder zit niet.</li>
         <li><b>👐 Til de pan op</b>: verschijnt als het lichte zand weg is.</li>
         <li><b>🧪 Zuig het zichtbare goud op</b>: pakt alles wat je al blootgelegd hebt.</li>
+        <li><b>↶ ↷</b> (alleen de XP-pan): draait de pan. De zone bovenaan is de zone waar het water overheen stroomt als je kantelt. Je kunt ook op een zone tikken om hem naar boven te draaien.</li>
+        <li><b>👋 Tik</b>: verschijnt in de laatste stap als er stof tussen het zwarte zand zit en Bewegen uit staat. Tik snel, ongeveer tien keer per keer, en herhaal dat.</li>
         <li><b>🌙 Naar huis om te slapen</b>: verschijnt laat op de avond.</li>
       </ul>
       <h4>📱 Bewegen</h4>
-      <p>Met <b>Bewegen: aan</b> schud je de pan door je telefoon te schudden, en spoel je door de bovenkant voorover te kantelen. De knoppen Schud en Kantel verdwijnen dan. Vegen blijft gewoon werken. Op een iPhone vraagt Safari eerst om toestemming.</p>
+      <p>Met <b>Bewegen: aan</b> schud je de pan door je telefoon te schudden, en spoel je door de bovenkant voorover te kantelen. De knoppen Schud en Kantel verdwijnen dan. Vegen blijft gewoon werken. In de laatste stap tik je dan met de zijkant van je hand tegen de zijkant van je telefoon in plaats van op de knop Tik. Op een iPhone vraagt Safari eerst om toestemming.</p>
       <h4>De balken onder de pan</h4>
       <ul>
         <li><b>Goud gezakt</b>: hoeveel van het goud al op de bodem ligt. Bij vol (goud gekleurd) kun je veilig spoelen.</li>
@@ -80,12 +83,12 @@ const NL = {
       <p>Je buidel met vondsten en hun waarde, je verzameling, je statistieken en de instellingen: taal, geluid, trillen, op je beginscherm zetten en opnieuw beginnen. Het getal op de rugzak is het aantal vondsten in je buidel.</p>`],
     ['💎', 'Wat je kunt vinden', `
       <ul>
-        <li><b>Goud</b>: schilfertjes, korrels en zeldzame klompjes. De prijs hangt af van de goudprijs van de dag.</li>
+        <li><b>Goud</b>: stof, schilfertjes, korrels en zeldzame klompjes. Hoe lichter, hoe moeilijker vast te houden: stof is het lichtst en komt het meest voor, een klompje is het zwaarst en het zeldzaamst. De prijs hangt af van de goudprijs van de dag. Goudstof vang je alleen met de XP-pan.</li>
         <li><b>Edelstenen</b>: granaat, bergkristal en amethist.</li>
         <li><b>Erts</b>: kopererts en ijzererts.</li>
         <li><b>Schatten</b>: een orthoceras-fossiel, een oude öre-munt, een vikingkraal en, hoog in het noorden, soms een stukje meteoriet.</li>
       </ul>
-      <p>Alles wat je voor het eerst vindt, komt in je <b>verzameling</b> in de rugzak, met de Zweedse naam erbij. Vind jij ze alle twaalf?</p>`],
+      <p>Alles wat je voor het eerst vindt, komt in je <b>verzameling</b> in de rugzak, met de Zweedse naam erbij. Vind jij ze alle dertien?</p>`],
     ['📲', 'Als app op je telefoon', `
       <p><b>iPhone:</b> tik in Safari op de deel-knop <span class="kbd">⬆︎</span> en kies <b>Zet op beginscherm</b>.</p>
       <p><b>Android:</b> tik in Chrome op <span class="kbd">⋮</span> en kies <b>Toevoegen aan startscherm</b>.</p>
@@ -119,7 +122,7 @@ const SV = {
       </ul>
       <p>Riktiga guldvaskare i Sverige gör precis så, sedan flera hundra år. Spelet följer samma fem steg.</p>
       <h4>1 · Sålla</h4>
-      <p>Gruset går först genom sållet. Gnid över sållet eller håll in <b>Skaka sållet</b>. Fint grus faller ner i pannan och stora stenar blir kvar. Knacka bort stenarna, men titta noga: ibland ligger något fint bland dem. Trycker du på ett fynd sparar du det.</p>
+      <p>Gruset går först genom sållet. Gnid över sållet eller håll in <b>Skaka sållet</b>. Fint grus faller ner i pannan och stora stenar blir kvar. Knacka bort stenarna, men titta noga: en guldklimp sitter först under leran och ser ut som en sten. Ju längre du sållar, desto mer lera sköljs bort och desto mer glänser den. Trycker du på ett fynd sparar du det.</p>
       <h4>2 · Lera</h4>
       <p>I verkligheten håller leran fast guldet, så den måste brytas sönder först. Tryck på <b>lerklumparna</b> tills de faller sönder och dra ut <b>rötterna</b>. Du kan också hålla in <b>Knåda leran</b>.</p>
       <h4>3 · Skaka</h4>
@@ -136,19 +139,22 @@ const SV = {
         <li><b>Svep snabbt fram och tillbaka</b>: skaka.</li>
         <li><b>Svep uppåt och håll kvar</b>: luta och skölj. Släpper du ligger pannan plant igen.</li>
         <li><b>Tryck</b>: kasta stenar, smula lera, dra ut rötter och småstenar, plocka upp fynd.</li>
+        <li><b>Gnid över en sten i sållet</b>: sköljer bort leran. Då ser du om det egentligen är en klimp.</li>
         <li><b>Rita cirklar</b>: skjut undan den svarta sanden i sista steget.</li>
       </ul>
       <h4>Knapparna under pannan</h4>
       <ul>
         <li><b>🪣 Ös grus i sållet</b>: du börjar en ny panna.</li>
         <li><b>Håll in</b>-knapparna (såll, lera, Skaka, Luta) verkar så länge du håller fingret på dem. Du kan växla med att svepa.</li>
-        <li><b>🪨 Kasta bort stenarna</b>: alla stora stenar på en gång. Fynd i sållet sparas automatiskt.</li>
+        <li><b>🪨 Kasta bort stenarna</b>: alla stora stenar på en gång. Fossil och andra skatter sparas automatiskt, men en klimp som ännu ligger under leran gör det inte.</li>
         <li><b>👐 Lyft pannan</b>: visas när den lätta sanden är borta.</li>
         <li><b>🧪 Sug upp det synliga guldet</b>: tar allt du redan har frilagt.</li>
+        <li><b>↶ ↷</b> (bara XP-pannan): vrider pannan. Zonen överst är den som vattnet rinner över när du lutar. Du kan också trycka på en zon för att vrida den uppåt.</li>
+        <li><b>👋 Knacka</b>: visas i sista steget när det finns stoft i den svarta sanden och Rörelse är av. Knacka snabbt, ungefär tio gånger i taget, och upprepa.</li>
         <li><b>🌙 Gå hem och sov</b>: visas sent på kvällen.</li>
       </ul>
       <h4>📱 Rörelse</h4>
-      <p>Med <b>Rörelse: på</b> skakar du pannan genom att skaka telefonen, och sköljer genom att luta överkanten framåt. Knapparna Skaka och Luta försvinner då. Att svepa fungerar fortfarande. På iPhone ber Safari först om lov.</p>
+      <p>Med <b>Rörelse: på</b> skakar du pannan genom att skaka telefonen, och sköljer genom att luta överkanten framåt. Knapparna Skaka och Luta försvinner då. Att svepa fungerar fortfarande. I sista steget knackar du då mot telefonens sida i stället för på knappen Knacka. På iPhone ber Safari först om lov.</p>
       <h4>Mätarna under pannan</h4>
       <ul>
         <li><b>Guldet har sjunkit</b>: hur mycket av guldet som redan ligger på botten. Full (guldfärgad) betyder att du kan skölja säkert.</li>
@@ -172,12 +178,12 @@ const SV = {
       <p>Din pung med fynd och deras värde, din samling, din statistik och inställningarna: språk, ljud, vibration, lägg på hemskärmen och börja om. Siffran på ryggsäcken är antalet fynd i pungen.</p>`],
     ['💎', 'Vad du kan hitta', `
       <ul>
-        <li><b>Guld</b>: flagor, korn och sällsynta klimpar. Priset följer dagens guldpris.</li>
+        <li><b>Guld</b>: stoft, flagor, korn och sällsynta klimpar. Ju lättare, desto svårare att hålla kvar: stoft är lättast och vanligast, en klimp är tyngst och sällsyntast. Priset följer dagens guldpris. Guldstoft fångar du bara med XP-pannan.</li>
         <li><b>Ädelstenar</b>: granat, bergkristall och ametist.</li>
         <li><b>Malm</b>: kopparmalm och järnmalm (magnetit).</li>
         <li><b>Skatter</b>: ortocerkalk, ett gammalt öre, en vikingapärla och, högt i norr, ibland en bit meteorit.</li>
       </ul>
-      <p>Allt du hittar för första gången hamnar i din <b>samling</b> i ryggsäcken. Hittar du alla tolv?</p>`],
+      <p>Allt du hittar för första gången hamnar i din <b>samling</b> i ryggsäcken. Hittar du alla tretton?</p>`],
     ['📲', 'Som app i telefonen', `
       <p><b>iPhone:</b> tryck på dela-knappen <span class="kbd">⬆︎</span> i Safari och välj <b>Lägg till på hemskärmen</b>.</p>
       <p><b>Android:</b> tryck på <span class="kbd">⋮</span> i Chrome och välj <b>Lägg till på startskärmen</b>.</p>
@@ -211,7 +217,7 @@ const EN = {
       </ul>
       <p>Real prospectors in Sweden have done exactly this for centuries. The game follows the same five steps.</p>
       <h4>1 · Sieve</h4>
-      <p>The gravel goes through the sieve first. Rub over the sieve or hold <b>Shake the sieve</b>. Fine gravel drops into your pan and big stones stay behind. Tap the stones away, but look closely: sometimes there is something nice among them. Tap a find to keep it.</p>
+      <p>The gravel goes through the sieve first. Rub over the sieve or hold <b>Shake the sieve</b>. Fine gravel drops into your pan and big stones stay behind. Tap the stones away, but look closely: a gold nugget starts out under mud and looks like a stone. The longer you sieve, the more mud washes off and the more it starts to shine. Tap a find to keep it.</p>
       <h4>2 · Clay</h4>
       <p>In real life clay holds on to the gold, so it has to be broken up first. Tap the <b>clay lumps</b> until they crumble and pull out the <b>roots</b>. You can also hold <b>Knead the clay</b>.</p>
       <h4>3 · Shake</h4>
@@ -228,19 +234,22 @@ const EN = {
         <li><b>Swipe quickly side to side</b>: shake.</li>
         <li><b>Swipe up and hold</b>: tilt and rinse. Let go and the pan is level again.</li>
         <li><b>Tap</b>: throw away stones, crumble clay, pull out roots and pebbles, pick up finds.</li>
+        <li><b>Rub a stone on the sieve</b>: washes the mud off. That way you see whether it is really a nugget.</li>
         <li><b>Draw circles</b>: push the black sand aside in the last step.</li>
       </ul>
       <h4>The buttons under the pan</h4>
       <ul>
         <li><b>🪣 Scoop gravel into the sieve</b>: start a new pan.</li>
         <li><b>Hold</b> buttons (sieve, clay, Shake, Tilt) work for as long as your finger stays on them. You can mix them with swiping.</li>
-        <li><b>🪨 Toss the stones</b>: all the big stones at once. Finds on the sieve are kept automatically.</li>
+        <li><b>🪨 Toss the stones</b>: all the big stones at once. Fossils and other treasures are kept automatically, but a nugget that is still under the mud is not.</li>
         <li><b>👐 Lift the pan</b>: appears once the light sand is gone.</li>
         <li><b>🧪 Suck up the visible gold</b>: collects everything you have uncovered.</li>
+        <li><b>↶ ↷</b> (XP pan only): turns the pan. The zone at the top is the one the water flows over when you tilt. You can also tap a zone to turn it to the top.</li>
+        <li><b>👋 Tap</b>: appears in the last step when there is dust in the black sand and Motion is off. Tap quickly, about ten times in a row, and repeat.</li>
         <li><b>🌙 Go home to sleep</b>: appears late in the evening.</li>
       </ul>
       <h4>📱 Motion</h4>
-      <p>With <b>Motion: on</b> you shake the pan by shaking your phone, and rinse by tipping its top forward. The Shake and Tilt buttons then disappear. Swiping still works. On an iPhone, Safari asks for permission first.</p>
+      <p>With <b>Motion: on</b> you shake the pan by shaking your phone, and rinse by tipping its top forward. The Shake and Tilt buttons then disappear. Swiping still works. In the last step you then tap against the side of your phone instead of using the Tap button. On an iPhone, Safari asks for permission first.</p>
       <h4>The meters under the pan</h4>
       <ul>
         <li><b>Gold settled</b>: how much of the gold is already on the bottom. Full (gold coloured) means rinsing is safe.</li>
@@ -264,12 +273,12 @@ const EN = {
       <p>Your pouch of finds and their value, your collection, your stats and the settings: language, sound, vibration, add to home screen and start over. The number on the backpack is how many finds are in your pouch.</p>`],
     ['💎', 'What you can find', `
       <ul>
-        <li><b>Gold</b>: flakes, grains and rare nuggets. The price follows the gold price of the day.</li>
+        <li><b>Gold</b>: dust, flakes, grains and rare nuggets. The lighter it is, the harder to hold on to: dust is the lightest and most common, a nugget is the heaviest and rarest. The price follows the gold price of the day. You can only catch gold dust with the XP pan.</li>
         <li><b>Gems</b>: garnet, rock crystal and amethyst.</li>
         <li><b>Ore</b>: copper ore and iron ore.</li>
         <li><b>Treasures</b>: an orthoceras fossil, an old öre coin, a Viking bead and, far up north, sometimes a piece of meteorite.</li>
       </ul>
-      <p>Everything you find for the first time goes into your <b>collection</b> in the backpack, with its Swedish name. Can you find all twelve?</p>`],
+      <p>Everything you find for the first time goes into your <b>collection</b> in the backpack, with its Swedish name. Can you find all thirteen?</p>`],
     ['📲', 'As an app on your phone', `
       <p><b>iPhone:</b> in Safari tap the share button <span class="kbd">⬆︎</span> and choose <b>Add to Home Screen</b>.</p>
       <p><b>Android:</b> in Chrome tap <span class="kbd">⋮</span> and choose <b>Add to Home screen</b>.</p>

@@ -750,3 +750,13 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* ---- pan-upgrades ---- */
 .shop-ico.big { width: 48px; height: 48px; }
 .row .tag { margin-left: 6px; vertical-align: 1px; }
+
+/* ---- XP-pan: zones draaien en tikken ---- */
+.zone-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.zone-row .zone-name { flex: 1; text-align: center; font-weight: 800; font-size: 14px; color: var(--cream); }
+.btn.rot { width: 52px; height: 40px; padding: 0; font-size: 22px; background: rgba(0, 0, 0, .22); color: var(--cream); box-shadow: none; flex-shrink: 0; }
+.btn.rot:active { background: rgba(0, 0, 0, .35); }
+.meters.one { grid-template-columns: 1fr; }
+.meter .bar.dust i { background: linear-gradient(90deg, #c8921c, #ffe08a); }
+.btn.tap { background: #6b4a2b; color: #fff; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.btn.tap.down { transform: translateY(2px) scale(.98); filter: brightness(1.15); }
