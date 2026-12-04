@@ -1,0 +1,4 @@
+# Godot maakt deze map zelf aan bij het openen
+.godot/
+/android/
+*.tmp
