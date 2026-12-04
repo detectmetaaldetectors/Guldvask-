@@ -67,6 +67,15 @@ export const TOOLS = {
   xpsieve: { sv: 'XP-klassificerare', price: 0, bundled: 'xp' }, // hoort bij de XP-pan, niet los te koop
 };
 
+// Licht voor het zoeken in het donker. Alleen de beste lamp die je hebt telt.
+// find: kans op een extra vondst per pan in het donker. dust: extra goudstof. gem: kans op een extra edelsteen (UV).
+export const LIGHTS = {
+  stormlamp: { sv: 'stormlykta', price: 400, find: 0.35, dust: 0, gem: 0, glint: false },
+  headlamp: { sv: 'pannlampa', price: 900, find: 0.5, dust: 0.25, gem: 0, glint: true },
+  uvlamp: { sv: 'pannlampa med UV', price: 1800, find: 0.5, dust: 0.25, gem: 0.6, glint: true },
+};
+export const LIGHT_ORDER = ['stormlamp', 'headlamp', 'uvlamp'];
+
 export const FURNITURE = [
   { id: 'rug',       sv: 'trasmatta',      price: 60 },
   { id: 'plant',     sv: 'pelargon',       price: 45 },

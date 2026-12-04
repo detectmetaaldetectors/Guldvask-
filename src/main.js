@@ -2,7 +2,7 @@ import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import './style.css';
 import { helpHtml, helpLabel } from './help.js';
-import { FINDS, FIND_ORDER, LOCATIONS, LOCATION_ORDER, PANS, PAN_ORDER, TOOLS, FURNITURE, MORNING_NOTE_COUNT, goldRate, priceOf } from './data.js';
+import { FINDS, FIND_ORDER, LOCATIONS, LOCATION_ORDER, PANS, PAN_ORDER, TOOLS, LIGHTS, LIGHT_ORDER, FURNITURE, MORNING_NOTE_COUNT, goldRate, priceOf } from './data.js';
 import { Pan } from './pan.js';
 import { locationScene, villageScene, roomScene, findIcon, nightAmount } from './scenes.js';
 import { art, hasArt, preloadArt } from './art.js';
@@ -106,11 +106,12 @@ const WATER = {
   forest: ['#3f7f7a', '#244f4c'], dala: ['#4a7f8c', '#2a5260'], fell: ['#5a8a99', '#2e5866'], aurora: ['#3d6c80', '#1f3c4f'],
 };
 let lastCoveredToast = 0;
+const bestLight = () => [...LIGHT_ORDER].reverse().find((k) => state.tools.includes(k)) || null;
 const pan = new Pan($('#pan'), {
   getOptions: () => {
     const loc = LOCATIONS[state.loc];
     return {
-      location: loc, pan: PANS[state.pan], large: state.large.includes(state.pan), sieve: state.tools.includes('sieve'), xpSieve: state.tools.includes('xpsieve'), loupe: state.tools.includes('loupe'),
+      location: loc, pan: PANS[state.pan], large: state.large.includes(state.pan), sieve: state.tools.includes('sieve'), xpSieve: state.tools.includes('xpsieve'), light: bestLight(), loupe: state.tools.includes('loupe'),
       night: nightAmount(state.t), water: WATER[loc.scene],
     };
   },
@@ -435,6 +436,11 @@ function renderDorp() {
         return `<li class="row"><img class="shop-ico" src="${art('tool-' + k)}" alt="" width="40" height="40"><div class="grow"><b>${t(`tool.${k}`)}</b>${svTag(tl.sv)}<small>${t(`tdesc.${k}`)}</small></div>${own ? `<span class="tag">${t('shop.have')}</span>`
           : tl.bundled ? `<span class="tag">${t('shop.withXp')}</span>`
           : `<button class="btn small ${state.kr >= tl.price ? 'primary' : ''}" data-buytool="${k}" ${state.kr < tl.price ? 'disabled' : ''}>${kr(tl.price)}</button>`}</li>`;
+      }).join('') + '</ul>' + `<h3>${t('shop.light')}</h3><ul class="list">` +
+      LIGHT_ORDER.map((k) => {
+        const l = LIGHTS[k]; const own = state.tools.includes(k);
+        return `<li class="row"><img class="shop-ico" src="${art('tool-' + k)}" alt="" width="40" height="40"><div class="grow"><b>${t(`light.${k}`)}</b>${svTag(l.sv)}<small>${t(`ldesc.${k}`)}</small></div>${own ? `<span class="tag">${bestLight() === k ? t('shop.inUse') : t('shop.have')}</span>`
+          : `<button class="btn small ${state.kr >= l.price ? 'primary' : ''}" data-buylight="${k}" ${state.kr < l.price ? 'disabled' : ''}>${kr(l.price)}</button>`}</li>`;
       }).join('') + '</ul>';
   } else if (shopTab === 'snickare') {
     body = `<p class="shopkeep"><img class="keeper" src="${art('shop-lars')}" alt="" width="52" height="52"><span><b>${t('shop.lars')}:</b> “${t('shop.larsSays')}”</span></p><ul class="list">` +
@@ -493,6 +499,12 @@ $('#s-dorp').addEventListener('click', (e) => {
       state.pans.push(d.buypan); state.pan = d.buypan; toast(t('toast.boughtPan', { name: t(`pan.${d.buypan}`) })); audio.chime();
       // bij de XP-pan hoort de XP-classifier
       if (d.buypan === 'xp' && !state.tools.includes('xpsieve')) { state.tools.push('xpsieve'); setTimeout(() => toast(t('toast.xpSieve')), 900); }
+    }
+  } else if (d.buylight) {
+    if (!state.tools.includes(d.buylight) && pay(LIGHTS[d.buylight].price)) {
+      state.tools.push(d.buylight);
+      toast(t('toast.boughtTool', { name: t(`light.${d.buylight}`) }));
+      audio.chime();
     }
   } else if (d.upgrade) {
     if (!state.large.includes(d.upgrade) && pay(PANS[d.upgrade].upgrade)) {

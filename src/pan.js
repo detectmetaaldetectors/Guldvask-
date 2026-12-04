@@ -1,7 +1,7 @@
 // De goudpan in vijf echte stappen:
 // 1 zeven, 2 onderdompelen en klei losmaken, 3 schudden (het goud zakt), 4 kantelen en spoelen
 // (water en licht zand stromen over de voorrand), 5 rondjes draaien en het goud opzuigen.
-import { FINDS } from './data.js';
+import { FINDS, LIGHTS } from './data.js';
 import { artImage } from './art.js';
 
 // De armen van de speler: twee tekeningen, passend bij de kleine en de grote pan.
@@ -202,6 +202,18 @@ export class Pan {
       if (BIG_RELICS.includes(type) || type === 'nugget') { if (type === 'nugget') f.dirt = 1; this.sieveFinds.push(f); } else this.finds.push(f);
     }
     if (!hasGold) this.finds.push(this.makeFind('flake'));
+    // in het donker helpt een lamp: je ziet net iets meer (en met UV lichten edelstenen op)
+    const L = this.lightNow(o);
+    if (L) {
+      if (Math.random() < L.find) this.finds.push(this.makeFind(pickWeighted(loc.table)));
+      if (L.gem && Math.random() < L.gem) {
+        const gems = Object.keys(loc.table).filter((k) => FINDS[k].kind === 'gem');
+        const g = this.makeFind(gems.length ? gems[randInt(0, gems.length - 1)] : 'quartz');
+        g.s *= 0.8; g.uv = true; // klein, maar onder UV goed te zien
+        this.finds.push(g);
+      }
+    }
+    this.panLight = L;
     // kleiklonten en wortels voor stap 2
     this.lumps = [];
     for (let i = 0, m = randInt(3, 5) + (this.large ? 1 : 0); i < m; i++) {
@@ -509,6 +521,12 @@ export class Pan {
     }
   }
 
+  /** De lamp die nu helpt: alleen in het donker, en alleen de beste die je hebt. */
+  lightNow(o = this.opts) {
+    if (!o.light || (o.night || 0) < 0.3) return null;
+    return { key: o.light, ...LIGHTS[o.light] };
+  }
+
   // ---------- XP-pan: zones en goudstof ----------
   zoneAtTop() { return zoneAtDeg(-this.rot * 180 / Math.PI); }
   zoneTarget() { return zoneAtDeg(-this.rotTarget * 180 / Math.PI); }
@@ -546,7 +564,8 @@ export class Pan {
     const D = this.dust;
     const perfect = PERFECT_ORDER.every((z, i) => this.zoneOrder[i] === z);
     // alleen stof dat snakeskin echt vasthoudt, blijft over; los stof spoelt bij het optillen weg
-    const n = Math.round(D.held * (perfect ? 1 : DUST.wrongOrder));
+    const lamp = this.panLight?.dust || 0; // met een hoofdlamp zie je meer glinsterend stof
+    const n = Math.round(D.held * (perfect ? 1 : DUST.wrongOrder) * (1 + lamp));
     this.dustResult = { n, perfect, order: [...this.zoneOrder] };
     if (n < 2) return;
     const line = [];
@@ -891,13 +910,51 @@ export class Pan {
     }
     ctx.globalAlpha = 1;
 
-    if (night > 0) { ctx.fillStyle = `rgba(15,25,60,${night * 0.38})`; ctx.fillRect(0, 0, w, h); }
+    if (night > 0) {
+      const L = this.lightNow(o);
+      // met een lamp is het om de pan minder donker
+      ctx.fillStyle = `rgba(15,25,60,${night * (L ? (L.key === 'stormlamp' ? 0.28 : 0.24) : 0.38)})`;
+      ctx.fillRect(0, 0, w, h);
+      if (L) this.drawLight(L, night);
+    }
     if (st === 'empty') {
       ctx.fillStyle = 'rgba(255,255,255,0.6)';
       ctx.font = '600 15px system-ui, -apple-system, Segoe UI, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(t('pan.empty'), this.cx, this.cy + 5);
     }
+  }
+
+  // Licht van de lamp over de pan: een warme gloed (stormlamp) of een lichtbundel (hoofdlamp, UV violet).
+  drawLight(L, night) {
+    const { ctx, R } = this;
+    const x = this.pcx; const y = this.pcy;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (L.key === 'stormlamp') {
+      const g = ctx.createRadialGradient(x - R * 0.9, y + R * 0.9, R * 0.1, x - R * 0.5, y + R * 0.5, R * 1.9);
+      g.addColorStop(0, `rgba(255,170,70,${0.32 * night})`); g.addColorStop(1, 'rgba(255,170,70,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, this.w, this.h);
+    } else {
+      const uv = L.key === 'uvlamp';
+      const g = ctx.createRadialGradient(x, y - R * 0.1, R * 0.15, x, y, R * 1.25);
+      g.addColorStop(0, uv ? `rgba(170,140,255,${0.26 * night})` : `rgba(255,250,225,${0.26 * night})`);
+      g.addColorStop(0.7, uv ? `rgba(140,110,255,${0.12 * night})` : `rgba(255,245,210,${0.1 * night})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, this.w, this.h);
+      // met UV lichten edelstenen in de pan violet op
+      if (uv && this.stage === 'reveal') {
+        for (const fd of this.finds) {
+          if (fd.taken || fd.lost || FINDS[fd.type].kind !== 'gem' || fd.exposure < 0.15) continue;
+          const [px, py] = this.toScreen(fd.x, fd.y);
+          const tw = (Math.sin(this.time * 3 + fd.glint) + 1) / 2;
+          const gg = ctx.createRadialGradient(px, py, 0, px, py, fd.s * 3.2 + 6);
+          gg.addColorStop(0, `rgba(200,120,255,${(0.55 + 0.3 * tw) * night})`); gg.addColorStop(1, 'rgba(200,120,255,0)');
+          ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(px, py, fd.s * 3.2 + 6, 0, TAU); ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
   }
 
   drawSieve() {
@@ -1096,7 +1153,7 @@ export class Pan {
 
     // glinsters
     if (st === 'reveal') {
-      const loupe = this.opts.loupe;
+      const loupe = this.opts.loupe || !!this.lightNow()?.glint;
       for (const fd of this.finds) {
         if (fd.taken || fd.lost) continue;
         // met de loep zie je een vonkje zodra het zwarte zand een beetje opzij ligt

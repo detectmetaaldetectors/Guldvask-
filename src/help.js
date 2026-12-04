@@ -73,7 +73,7 @@ const NL = {
       <h4>Dorp</h4>
       <ul>
         <li><b>Goudsmid</b>: verkoop je vondsten. De goudprijs verschilt per dag (▲ hoog, ▼ laag). Voor edelstenen en schatten krijg je altijd hetzelfde.</li>
-        <li><b>IJzerwaren</b>: betere pannen geven meer vondsten per pan. Met <b>Gebruik</b> wissel je van pan. Met de grote zeef zeef je sneller, en met de loep zie je goud eerder glinsteren. Elke pan die je hebt, kun je upgraden naar een <b>grote</b> versie: meer grind, dus meer vondsten per pan, maar zeven en wassen duurt wat langer. De upgrade kost de helft van de prijs van de volgende pan. Bij de XP-pan krijg je gratis de XP-classifier: daarmee zeef je het snelst.</li>
+        <li><b>IJzerwaren</b>: betere pannen geven meer vondsten per pan. Met <b>Gebruik</b> wissel je van pan. Met de grote zeef zeef je sneller, en met de loep zie je goud eerder glinsteren. Elke pan die je hebt, kun je upgraden naar een <b>grote</b> versie: meer grind, dus meer vondsten per pan, maar zeven en wassen duurt wat langer. De upgrade kost de helft van de prijs van de volgende pan. Bij de XP-pan krijg je gratis de XP-classifier: daarmee zeef je het snelst. Onder <b>Licht</b> koop je lampen voor 's avonds en 's nachts: de stormlamp, de hoofdlamp (meer goud en goudstof) en de hoofdlamp met UV (ook meer edelstenen). Alleen je beste lamp telt.</li>
         <li><b>Meubels</b>: alles voor je stuga.</li>
         <li><b>Station</b>: koop een kaartje naar een nieuwe beek.</li>
       </ul>
@@ -168,7 +168,7 @@ const SV = {
       <h4>Byn</h4>
       <ul>
         <li><b>Guldsmed</b>: sälj dina fynd. Guldpriset ändras varje dag (▲ högt, ▼ lågt). Ädelstenar och skatter har alltid samma pris.</li>
-        <li><b>Järnhandel</b>: bättre pannor ger fler fynd per panna. Med <b>Använd</b> byter du panna. Det stora sållet går snabbare, och med luppen ser du guldet glittra tidigare. Varje panna du har kan uppgraderas till en <b>stor</b> version: mer grus, alltså fler fynd per panna, men att såll och skölja tar lite längre tid. Uppgraderingen kostar hälften av priset på nästa panna. Med XP-pannan får du XP-klassificeraren gratis: med den sållar du snabbast.</li>
+        <li><b>Järnhandel</b>: bättre pannor ger fler fynd per panna. Med <b>Använd</b> byter du panna. Det stora sållet går snabbare, och med luppen ser du guldet glittra tidigare. Varje panna du har kan uppgraderas till en <b>stor</b> version: mer grus, alltså fler fynd per panna, men att såll och skölja tar lite längre tid. Uppgraderingen kostar hälften av priset på nästa panna. Med XP-pannan får du XP-klassificeraren gratis: med den sållar du snabbast. Under <b>Ljus</b> köper du lampor för kväll och natt: stormlyktan, pannlampan (mer guld och guldstoft) och pannlampan med UV (även fler ädelstenar). Bara din bästa lampa räknas.</li>
         <li><b>Snickare</b>: möbler till stugan.</li>
         <li><b>Station</b>: köp biljett till en ny bäck.</li>
       </ul>
@@ -263,7 +263,7 @@ const EN = {
       <h4>Village</h4>
       <ul>
         <li><b>Goldsmith</b>: sell your finds. The gold price changes daily (▲ high, ▼ low). Gems and treasures always fetch the same.</li>
-        <li><b>Hardware</b>: better pans give more finds per pan. Tap <b>Use</b> to switch pans. The big sieve is faster, and with the loupe you see gold glitter sooner. Every pan you own can be upgraded to a <b>large</b> version: more gravel, so more finds per pan, but sieving and washing take a bit longer. The upgrade costs half the price of the next pan. The XP pan comes with a free XP classifier: it sieves the fastest.</li>
+        <li><b>Hardware</b>: better pans give more finds per pan. Tap <b>Use</b> to switch pans. The big sieve is faster, and with the loupe you see gold glitter sooner. Every pan you own can be upgraded to a <b>large</b> version: more gravel, so more finds per pan, but sieving and washing take a bit longer. The upgrade costs half the price of the next pan. The XP pan comes with a free XP classifier: it sieves the fastest. Under <b>Light</b> you buy lamps for the evening and night: the storm lantern, the head torch (more gold and gold dust) and the head torch with UV (more gems too). Only your best lamp counts.</li>
         <li><b>Furniture</b>: everything for your stuga.</li>
         <li><b>Station</b>: buy a ticket to a new stream.</li>
       </ul>
