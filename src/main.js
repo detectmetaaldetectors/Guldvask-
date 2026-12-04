@@ -28,6 +28,8 @@ function load() {
       s.stats = { ...fresh().stats, ...(s.stats || {}) };
       if (!LOCATIONS[s.loc]) s.loc = 'adelfors';
       if (!PANS[s.pan]) s.pan = 'tin';
+      // de XP-classifier hoort gratis bij de XP-pan (ook bij een oudere spelstand)
+      if (s.pans.includes('xp') && !s.tools.includes('xpsieve')) s.tools.push('xpsieve');
       return s;
     }
   } catch { /* geen opslag beschikbaar */ }

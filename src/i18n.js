@@ -130,8 +130,8 @@ const S = {
     'update': 'Er is een nieuwe versie. <b>Tik hier</b> om te verversen.',
 
     'find.dust': 'Goudstof',
-    'tool.xpsieve': 'XP-classifier', 'tdesc.xpsieve': 'Hoort bij de XP-pan. Zeeft het snelst van allemaal.', 'shop.withXp': 'Bij de XP-pan',
-    'toast.xpSieve': '🎁 De XP-classifier zit erbij: zeven gaat nu het snelst!',
+    'tool.xpsieve': 'XP-classifier', 'tdesc.xpsieve': 'Gratis bij aanschaf van de XP-pan. Zeeft het snelst van allemaal.', 'shop.withXp': 'Gratis bij de XP-pan',
+    'toast.xpSieve': '🎁 Gratis bij je XP-pan: de XP-classifier! Zeven gaat nu het snelst.',
     'zone.coarse': 'Grove ribbels', 'zone.fine': 'Fijne ribbels', 'zone.smooth': 'Glad', 'zone.snake': 'Snakeskin',
     'ctl.zoneTop': 'Boven: {zone}', 'ctl.rotateL': 'Draai de pan naar links', 'ctl.rotateR': 'Draai de pan naar rechts',
     'ctl.tap': '👋 Tik', 'ctl.dustMeter': 'Stof los',
@@ -155,7 +155,7 @@ const S = {
     'pdesc.copper': 'Wast sneller en er blijft meer in liggen.',
     'pdesc.riffle': 'Ribbels houden het goud vast terwijl het zand wegspoelt.',
     'pdesc.master': 'Handgemaakt in Mora. De beste pan van Zweden.',
-    'pan.xp': 'XP goudpan deluxe', 'pdesc.xp': 'Blauwe profpan met vier werkzones: grof, fijn, snakeskin en glad. Echte goudzoekers werken van grof naar fijn en sluiten glad af. Met geduld levert hij goudstof op. Inclusief XP-classifier.',
+    'pan.xp': 'XP goudpan deluxe', 'pdesc.xp': 'Blauwe profpan met vier werkzones: grof, fijn, snakeskin en glad. Echte goudzoekers werken van grof naar fijn en sluiten glad af. Met geduld levert hij goudstof op. Met gratis XP-classifier!',
     'tool.sieve': 'Grote zeef', 'tdesc.sieve': 'Zeven gaat bijna twee keer zo snel.',
     'tool.loupe': 'Loep', 'tdesc.loupe': 'In de laatste stap zie je goud eerder glinsteren onder het zwarte zand.',
 
@@ -298,8 +298,8 @@ const S = {
     'update': 'Det finns en ny version. <b>Tryck här</b> för att uppdatera.',
 
     'find.dust': 'Guldstoft',
-    'tool.xpsieve': 'XP-klassificerare', 'tdesc.xpsieve': 'Hör till XP-pannan. Sållar snabbast av alla.', 'shop.withXp': 'Med XP-pannan',
-    'toast.xpSieve': '🎁 XP-klassificeraren ingår: nu sållar du snabbast!',
+    'tool.xpsieve': 'XP-klassificerare', 'tdesc.xpsieve': 'Gratis när du köper XP-pannan. Sållar snabbast av alla.', 'shop.withXp': 'Gratis med XP-pannan',
+    'toast.xpSieve': '🎁 Gratis med din XP-panna: XP-klassificeraren! Nu sållar du snabbast.',
     'zone.coarse': 'Grova räfflor', 'zone.fine': 'Fina räfflor', 'zone.smooth': 'Slät', 'zone.snake': 'Ormskinn',
     'ctl.zoneTop': 'Överst: {zone}', 'ctl.rotateL': 'Vrid pannan åt vänster', 'ctl.rotateR': 'Vrid pannan åt höger',
     'ctl.tap': '👋 Knacka', 'ctl.dustMeter': 'Stoft löst',
@@ -323,7 +323,7 @@ const S = {
     'pdesc.copper': 'Vaskar snabbare och mer stannar kvar.',
     'pdesc.riffle': 'Räfflorna håller kvar guldet medan sanden spolas bort.',
     'pdesc.master': 'Handgjord i Mora. Sveriges bästa vaskpanna.',
-    'pan.xp': 'XP guldpanna deluxe', 'pdesc.xp': 'Blå proffspanna med fyra arbetszoner: grov, fin, ormskinn och slät. Riktiga guldvaskare arbetar från grovt till fint och avslutar på det släta. Med tålamod ger den guldstoft. Inklusive XP-klassificerare.',
+    'pan.xp': 'XP guldpanna deluxe', 'pdesc.xp': 'Blå proffspanna med fyra arbetszoner: grov, fin, ormskinn och slät. Riktiga guldvaskare arbetar från grovt till fint och avslutar på det släta. Med tålamod ger den guldstoft. Med gratis XP-klassificerare!',
     'tool.sieve': 'Stort såll', 'tdesc.sieve': 'Sållningen går nästan dubbelt så fort.',
     'tool.loupe': 'Lupp', 'tdesc.loupe': 'I sista steget ser du guldet glittra tidigare under den svarta sanden.',
 
@@ -466,8 +466,8 @@ const S = {
     'update': 'A new version is available. <b>Tap here</b> to refresh.',
 
     'find.dust': 'Gold dust',
-    'tool.xpsieve': 'XP classifier', 'tdesc.xpsieve': 'Comes with the XP pan. Sieves the fastest of all.', 'shop.withXp': 'With the XP pan',
-    'toast.xpSieve': '🎁 The XP classifier is included: sieving is now the fastest!',
+    'tool.xpsieve': 'XP classifier', 'tdesc.xpsieve': 'Free when you buy the XP pan. Sieves the fastest of all.', 'shop.withXp': 'Free with the XP pan',
+    'toast.xpSieve': '🎁 Free with your XP pan: the XP classifier! Sieving is now the fastest.',
     'zone.coarse': 'Coarse riffles', 'zone.fine': 'Fine riffles', 'zone.smooth': 'Smooth', 'zone.snake': 'Snakeskin',
     'ctl.zoneTop': 'Top: {zone}', 'ctl.rotateL': 'Turn the pan left', 'ctl.rotateR': 'Turn the pan right',
     'ctl.tap': '👋 Tap', 'ctl.dustMeter': 'Dust loose',
@@ -491,7 +491,7 @@ const S = {
     'pdesc.copper': 'Washes faster and more stays behind.',
     'pdesc.riffle': 'Riffles hold on to the gold while the sand washes away.',
     'pdesc.master': 'Handmade in Mora. The best pan in Sweden.',
-    'pan.xp': 'XP gold pan deluxe', 'pdesc.xp': 'Blue pro pan with four working zones: coarse, fine, snakeskin and smooth. Real prospectors work from coarse to fine and finish on the smooth zone. With patience it pays out gold dust. Includes the XP classifier.',
+    'pan.xp': 'XP gold pan deluxe', 'pdesc.xp': 'Blue pro pan with four working zones: coarse, fine, snakeskin and smooth. Real prospectors work from coarse to fine and finish on the smooth zone. With patience it pays out gold dust. Comes with a free XP classifier!',
     'tool.sieve': 'Large sieve', 'tdesc.sieve': 'Sieving goes almost twice as fast.',
     'tool.loupe': 'Loupe', 'tdesc.loupe': 'In the last step you see gold glitter sooner under the black sand.',
 
