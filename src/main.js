@@ -14,7 +14,7 @@ import { t, LANGS, getLang, setLang, locale, onLangChange, applyDocument, hasSav
 const SAVE_KEY = 'lilla-guldbacken-v1';
 
 const fresh = () => ({
-  kr: 0, day: 1, t: 0.03, loc: 'adelfors', unlocked: ['adelfors'], pan: 'tin', pans: ['tin'], tools: [],
+  kr: 0, day: 1, t: 0.03, loc: 'adelfors', unlocked: ['adelfors'], pan: 'tin', pans: ['tin'], large: [], tools: [],
   inv: {}, seen: {}, owned: [], stats: { pans: 0, earned: 0, gold: 0 }, sound: true, vib: true,
   introDone: false, eveningWarned: false, lateWarned: false, motion: false,
 });
@@ -89,7 +89,7 @@ let tab = 'beek';
 let shopTab = 'guldsmed';
 
 const TABS = ['beek', 'dorp', 'stuga', 'rugzak'];
-preloadArt(['pan-', 'find-', 'mitten-', 'sieve-top']);
+preloadArt(['pan-', 'find-', 'arms-', 'sieve-top']);
 function renderTabs() {
   const nav = $('#tabs');
   nav.setAttribute('aria-label', 'Menu');
@@ -108,7 +108,7 @@ const pan = new Pan($('#pan'), {
   getOptions: () => {
     const loc = LOCATIONS[state.loc];
     return {
-      location: loc, pan: PANS[state.pan], sieve: state.tools.includes('sieve'), loupe: state.tools.includes('loupe'),
+      location: loc, pan: PANS[state.pan], large: state.large.includes(state.pan), sieve: state.tools.includes('sieve'), loupe: state.tools.includes('loupe'),
       night: nightAmount(state.t), water: WATER[loc.scene],
     };
   },
@@ -129,9 +129,9 @@ const pan = new Pan($('#pan'), {
     save();
     renderTop();
   },
-  onDone: () => {
+  onDone: ({ large } = {}) => {
     state.stats.pans++;
-    state.t = Math.min(1, state.t + 0.065);
+    state.t = Math.min(1, state.t + (large ? 0.08 : 0.065));
     if (state.t >= 0.84 && !state.eveningWarned) {
       state.eveningWarned = true;
       toast(t('toast.evening'));
@@ -380,8 +380,9 @@ function renderDorp() {
         const btn = state.pan === k ? `<span class="tag">${t('shop.inUse')}</span>` : own ? `<button class="btn small" data-equip="${k}">${t('shop.use')}</button>`
           : `<button class="btn small ${state.kr >= p.price ? 'primary' : ''}" data-buypan="${k}" ${state.kr < p.price ? 'disabled' : ''}>${kr(p.price)}</button>`;
         const bonus = p.bonus ? ` (${p.bonus === 1 ? t('shop.bonus1') : t('shop.bonusN', { n: p.bonus })})` : '';
-        return `<li class="row"><img class="shop-ico" src="${art('pan-' + k)}" alt="" width="40" height="40"><div class="grow"><b>${t(`pan.${k}`)}</b><small>${t(`pdesc.${k}`)}${bonus}</small></div>${btn}</li>`;
-      }).join('') + `</ul><h3>${t('shop.tools')}</h3><ul class="list">` +
+        const big = state.large.includes(k) ? ` <span class="tag">${t('shop.large')}</span>` : '';
+        return `<li class="row"><img class="shop-ico" src="${art('pan-' + k)}" alt="" width="40" height="40"><div class="grow"><b>${t(`pan.${k}`)}</b>${big}<small>${t(`pdesc.${k}`)}${bonus}</small></div>${btn}</li>`;
+      }).join('') + `</ul>` + upgradeRows() + `<h3>${t('shop.tools')}</h3><ul class="list">` +
       Object.entries(TOOLS).map(([k, tl]) => {
         const own = state.tools.includes(k);
         return `<li class="row"><img class="shop-ico" src="${art('tool-' + k)}" alt="" width="40" height="40"><div class="grow"><b>${t(`tool.${k}`)}</b>${svTag(tl.sv)}<small>${t(`tdesc.${k}`)}</small></div>${own ? `<span class="tag">${t('shop.have')}</span>`
@@ -409,6 +410,17 @@ function renderDorp() {
   return keepScroll;
 }
 
+// Upgrades: een grote versie van een pan die je al hebt
+function upgradeRows() {
+  const todo = PAN_ORDER.filter((k) => state.pans.includes(k) && !state.large.includes(k));
+  if (!todo.length) return '';
+  return `<h3>${t('shop.upgrades')}</h3><ul class="list">` + todo.map((k) => {
+    const price = PANS[k].upgrade;
+    return `<li class="row"><img class="shop-ico big" src="${art('pan-' + k)}" alt="" width="48" height="48"><div class="grow"><b>${t('shop.largeName', { name: t(`pan.${k}`).toLowerCase() })}</b><small>${t('shop.largeDesc')}</small></div>
+      <button class="btn small ${state.kr >= price ? 'primary' : ''}" data-upgrade="${k}" ${state.kr < price ? 'disabled' : ''}>${kr(price)}</button></li>`;
+  }).join('') + '</ul>';
+}
+
 const FURN_EMOJI = {
   rug: '🧶', plant: '🌺', curtains: '🪟', chairs: '🪑', table: '🍽️', catbed: '🧺', dalahorse: '🐴', shelf: '🫙',
   lamp: '💡', painting: '🖼️', advent: '⭐', bed: '🛏️', books: '📚', wallpaper: '🌸', stove: '🔥', clock: '🕰️',
@@ -427,6 +439,13 @@ $('#s-dorp').addEventListener('click', (e) => {
   else if (d.buypan) {
     const p = PANS[d.buypan];
     if (pay(p.price)) { state.pans.push(d.buypan); state.pan = d.buypan; toast(t('toast.boughtPan', { name: t(`pan.${d.buypan}`) })); audio.chime(); }
+  } else if (d.upgrade) {
+    if (!state.large.includes(d.upgrade) && pay(PANS[d.upgrade].upgrade)) {
+      state.large.push(d.upgrade);
+      audio.chime();
+      audio.buzz(15);
+      toast(t('toast.upgraded', { name: t(`pan.${d.upgrade}`).toLowerCase() }));
+    }
   } else if (d.equip) { state.pan = d.equip; toast(t('toast.usePan', { name: t(`pan.${d.equip}`) })); }
   else if (d.buytool) {
     if (pay(TOOLS[d.buytool].price)) { state.tools.push(d.buytool); toast(t('toast.boughtTool', { name: t(`tool.${d.buytool}`) })); audio.chime(); }

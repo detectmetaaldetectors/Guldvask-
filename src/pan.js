@@ -4,13 +4,15 @@
 import { FINDS } from './data.js';
 import { artImage } from './art.js';
 
-// Elke plek zijn eigen gebreide wanten
-const MITTENS = {
-  adelfors: 'mitten-1',   // wit met rode ster
-  falun: 'mitten-2',      // Falu-rood met sneeuwvlok
-  lannavaara: 'mitten-3', // grijs met gele stippen
-  kiruna: 'mitten-4',     // groen met rendieren
+// De armen van de speler: twee tekeningen, passend bij de kleine en de grote pan.
+// cx, cy, r = midden en straal van de pan in de tekening (1024 x 1024).
+const ARMS = {
+  klein: { img: 'arms-klein', cx: 512, cy: 511.5, r: 170 },
+  groot: { img: 'arms-groot', cx: 512, cy: 514, r: 278 },
 };
+const SMALL_RATIO = 170 / 278; // kleine pan t.o.v. de grote
+// Grote pan: meer grind per pan, dus meer van alles; zeven en wassen duren wat langer.
+const LARGE = { volume: 1.5, sieveSpeed: 0.75, washSpeed: 0.85, shakeSpeed: 0.8 };
 import * as audio from './audio.js';
 import { t } from './i18n.js';
 
@@ -81,9 +83,19 @@ export class Pan {
     this.canvas.height = Math.round(this.h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.cx = this.w / 2;
-    this.cy = this.h / 2 + 6;
-    this.R = Math.max(40, Math.min(this.w * 0.38, this.h * 0.4));
+    this.cy = this.h * 0.47;
+    // grote pan: handen net binnen het beeld; kleine pan is kleiner (zelfde handen)
+    const outer = Math.min(this.w * 0.37, this.h * 0.46);
+    this.Rl = Math.max(46, outer / 1.12);
   }
+
+  // Tijdens een pan blijft de maat die je schepte gelden, ook als je in de winkel van pan wisselt.
+  get large() { return this.stage !== 'empty' && this.panLarge !== undefined ? this.panLarge : !!this.opts.large; }
+  // Straal van de pan die je nu gebruikt; de zeef is altijd even groot als de grote pan.
+  get Rp() { return this.large ? this.Rl : this.Rl * SMALL_RATIO; }
+  get R() { return this.stage === 'sieve' || this.stage === 'stones' ? this.Rl : this.Rp; }
+  // Vondsten, kiezels en klei blijven goed zichtbaar, ook in de kleine pan.
+  get unitP() { return Math.max(this.Rp / 150, 0.8); }
 
   start() {
     if (this.running) return;
@@ -112,32 +124,34 @@ export class Pan {
   scoop() {
     if (this.stage !== 'empty') return;
     const o = this.opts; const loc = o.location;
+    this.panLarge = !!o.large;
+    const vol = this.panLarge ? LARGE.volume : 1;
     this.grains = [];
-    for (let i = 0; i < 330; i++) {
+    for (let i = 0, n = Math.round(330 * vol); i < n; i++) {
       const [x, y] = inDisk(0.82);
       this.grains.push({ x, y, z: Math.random(), kind: 'sand', c: loc.sand[i % loc.sand.length], s: rand(1.6, 3.3), w: 1, k: rand(0.7, 1.3), fall: null, a: 1 });
     }
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0, n = Math.round(46 * vol); i < n; i++) {
       const [x, y] = inDisk(0.8);
       this.grains.push({ x, y, z: Math.random(), kind: 'black', c: i % 2 ? '#24211e' : '#34302b', s: rand(1.3, 2.1), w: 0.3, k: rand(0.7, 1.3), fall: null, a: 1 });
     }
-    this.initialSand = 330;
+    this.initialSand = Math.round(330 * vol);
     // grote stenen blijven in de zeef liggen
     this.stones = [];
-    for (let i = 0, n = randInt(5, 8); i < n; i++) {
+    for (let i = 0, n = Math.round(randInt(5, 8) * vol); i < n; i++) {
       const [x, y] = inDisk(0.68);
       const g = randInt(100, 150);
-      this.stones.push({ x, y, s: rand(15, 22) * (this.R / 150), c: `rgb(${g},${g - 6},${g - 14})`, pts: shapePoints(10, 0.15), rot: Math.random() * TAU, out: null });
+      this.stones.push({ x, y, s: rand(15, 22) * (this.Rl / 150), c: `rgb(${g},${g - 6},${g - 14})`, pts: shapePoints(10, 0.15), rot: Math.random() * TAU, out: null });
     }
     // middelgrote steentjes vallen door de zeef en moet je later uit de pan tikken
     this.pebbles = [];
-    for (let i = 0, n = randInt(2, 4); i < n; i++) {
+    for (let i = 0, n = randInt(2, 4) + (this.large ? randInt(1, 2) : 0); i < n; i++) {
       const [x, y] = inDisk(0.7);
       const g = randInt(95, 140);
-      this.pebbles.push({ x, y, z: rand(0.3, 0.9), s: rand(7, 10) * (this.R / 150), c: `rgb(${g},${g - 8},${g - 16})`, pts: shapePoints(9, 0.18), rot: Math.random() * TAU, out: null, w: 0.3 });
+      this.pebbles.push({ x, y, z: rand(0.3, 0.9), s: rand(7, 10) * this.unitP, c: `rgb(${g},${g - 8},${g - 16})`, pts: shapePoints(9, 0.18), rot: Math.random() * TAU, out: null, w: 0.3 });
     }
     // vondsten
-    const n = randInt(loc.finds[0], loc.finds[1]) + o.pan.bonus;
+    const n = Math.round((randInt(loc.finds[0], loc.finds[1]) + o.pan.bonus) * vol);
     this.finds = []; this.sieveFinds = [];
     let hasGold = false;
     for (let i = 0; i < n; i++) {
@@ -149,9 +163,9 @@ export class Pan {
     if (!hasGold) this.finds.push(this.makeFind('flake'));
     // kleiklonten en wortels voor stap 2
     this.lumps = [];
-    for (let i = 0, m = randInt(3, 5); i < m; i++) {
+    for (let i = 0, m = randInt(3, 5) + (this.large ? 1 : 0); i < m; i++) {
       const [x, y] = inDisk(0.62);
-      this.lumps.push({ x, y, s: rand(13, 19) * (this.R / 150), hp: 3, pts: shapePoints(10, 0.2), hit: 0, hide: null });
+      this.lumps.push({ x, y, s: rand(13, 19) * this.unitP, hp: 3, pts: shapePoints(10, 0.2), hit: 0, hide: null });
     }
     // soms zit een vondst verstopt in een kleiklont
     if (this.finds.length > 1 && Math.random() < 0.6) {
@@ -177,7 +191,7 @@ export class Pan {
     let mob = MOBILITY[f.kind] ?? 0.3;
     if (f.kind === 'gold') mob = type === 'flake' ? MOBILITY.gold_flake : type === 'grain' ? MOBILITY.gold_grain : MOBILITY.gold_nugget;
     return {
-      type, x, y, z: rand(0.2, 1), s: rand(f.size[0], f.size[1]) * (this.R / 150),
+      type, x, y, z: rand(0.2, 1), s: rand(f.size[0], f.size[1]) * this.unitP,
       rot: Math.random() * TAU, pts: shapePoints(big ? 11 : 7, type === 'flake' ? 0.45 : 0.25),
       exposure: 0, taken: null, lost: null, glint: Math.random() * TAU, w: mob,
       target: f.kind === 'gold' ? 0 : f.kind === 'gem' ? 0.35 : 0.25, gold: f.kind === 'gold',
@@ -401,7 +415,7 @@ export class Pan {
       this._doneT = setTimeout(() => {
         this.grains = []; this.pebbles = []; this.finds = []; this.stones = []; this.lumps = []; this.roots = [];
         this.setStage('empty');
-        this.hooks.onDone?.({ lost: this.lostThisPan });
+        this.hooks.onDone?.({ lost: this.lostThisPan, large: this.panLarge });
       }, 750);
     }
   }
@@ -435,7 +449,7 @@ export class Pan {
       this.sieveEnergy = Math.min(2, this.sieveEnergy + sensorShake);
       this.sieveEnergy *= Math.exp(-dt * 2.5);
       const E = this.sieveEnergy;
-      const speed = (o.sieve ? 2.2 : 1.2) * E;
+      const speed = (o.sieve ? 2.2 : 1.2) * E * (this.large ? LARGE.sieveSpeed : 1);
       let fallen = 0;
       for (const g of this.grains) {
         if (g.fall === null && Math.random() < speed * dt * 0.9) g.fall = 0;
@@ -465,8 +479,8 @@ export class Pan {
       const f = clamp((T - 0.25) / 0.75, 0, 1);
       this.wobX = Math.sin(this.time * 32) * Math.min(7, S * 5);
       this.wobY = 0;
-      const wash = 0.55 * o.pan.wash;
-      const strat = 0.65 * (o.pan.riffles ? 1.2 : 1);
+      const wash = 0.55 * o.pan.wash * (this.large ? LARGE.washSpeed : 1);
+      const strat = 0.65 * (o.pan.riffles ? 1.2 : 1) * (this.large ? LARGE.shakeSpeed : 1);
 
       const move = (p, isFind) => {
         const target = p.kind === 'sand' ? 1 : p.kind === 'black' ? 0.15 : p.target ?? 0.5;
@@ -912,38 +926,19 @@ export class Pan {
       ctx.restore();
     }
 
-    this.drawMitten(x - R * 1.08, y + R * 0.12 * sy, -1);
-    this.drawMitten(x + R * 1.08, y + R * 0.12 * sy, 1);
+    this.drawArms();
   }
 
-  drawMitten(x, y, side) {
-    const { ctx, R } = this;
-    const s = R / 150;
+  // De armen liggen over de pan; de handen volgen de rand, ook als de pan kantelt.
+  drawArms() {
+    const { ctx } = this;
+    const a = ARMS[this.large ? 'groot' : 'klein'];
+    const img = artImage(a.img);
+    if (!img) return;
+    const k = (this.R * 1.12) / a.r;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(side * s, s);
-    ctx.rotate(-this.tilt * 0.3 * side);
-    const img = artImage(MITTENS[this.opts.location?.key] || 'mitten-1');
-    if (img) {
-      // De tekening is een linkerwant (rugzijde). Spiegelen langs de as vingers→boord
-      // maakt er een rechterwant van: vingers en boord blijven waar ze zijn, de duim
-      // wisselt van kant. Links spiegelt de scale hierboven hem weer naar een linkerwant.
-      const AX = 0.88;
-      ctx.rotate(AX); ctx.scale(1, -1); ctx.rotate(-AX);
-      const h = 100; const w = (img.naturalWidth / img.naturalHeight) * h;
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(10, 12, w * 0.42, h * 0.44, -0.5, 0, TAU); ctx.fill();
-      ctx.drawImage(img, -w / 2 + 4, -h / 2 + 2, w, h);
-      ctx.restore();
-      return;
-    }
-    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(6, 8, 30, 40, 0.3, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#f3efe6';
-    ctx.beginPath(); ctx.ellipse(0, 0, 28, 38, 0.3, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(-20, -22, 10, 15, -0.4, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#c8202f'; ctx.fillRect(-4, 22, 34, 7);
-    ctx.fillStyle = '#2a6db5'; ctx.fillRect(-4, 29, 34, 4);
-    ctx.fillStyle = '#e7b416';
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-2 + i * 9, 10, 2.5, 0, TAU); ctx.fill(); }
+    ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowBlur = 10; ctx.shadowOffsetX = 2; ctx.shadowOffsetY = 6;
+    ctx.drawImage(img, this.pcx - a.cx * k, this.pcy - a.cy * k, 1024 * k, 1024 * k);
     ctx.restore();
   }
 

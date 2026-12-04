@@ -66,11 +66,11 @@ const NL = {
     ['🗺️', 'De schermen', `
       <p>Bovenin zie je waar je bent, de dag en tijd, en je geld in kronen (kr). Het menu daaronder heeft vier knoppen:</p>
       <h4>Beek</h4>
-      <p>Hier was je goud. Met de rij knoppen onder het plaatje kies je een andere beek waar je al een kaartje voor hebt. Elke beek heeft zijn eigen vondsten en zijn eigen wanten.</p>
+      <p>Hier was je goud. Met de rij knoppen onder het plaatje kies je een andere beek waar je al een kaartje voor hebt. Elke beek heeft zijn eigen vondsten.</p>
       <h4>Dorp</h4>
       <ul>
         <li><b>Goudsmid</b>: verkoop je vondsten. De goudprijs verschilt per dag (▲ hoog, ▼ laag). Voor edelstenen en schatten krijg je altijd hetzelfde.</li>
-        <li><b>IJzerwaren</b>: betere pannen geven meer vondsten per pan. Met <b>Gebruik</b> wissel je van pan. Met de grote zeef zeef je sneller, en met de loep zie je goud eerder glinsteren.</li>
+        <li><b>IJzerwaren</b>: betere pannen geven meer vondsten per pan. Met <b>Gebruik</b> wissel je van pan. Met de grote zeef zeef je sneller, en met de loep zie je goud eerder glinsteren. Elke pan die je hebt, kun je upgraden naar een <b>grote</b> versie: meer grind, dus meer vondsten per pan, maar zeven en wassen duurt wat langer. De upgrade kost de helft van de prijs van de volgende pan.</li>
         <li><b>Meubels</b>: alles voor je stuga.</li>
         <li><b>Station</b>: koop een kaartje naar een nieuwe beek.</li>
       </ul>
@@ -158,11 +158,11 @@ const SV = {
     ['🗺️', 'Skärmarna', `
       <p>Överst ser du var du är, dag och tid, och dina pengar i kronor (kr). Menyn under har fyra knappar:</p>
       <h4>Bäcken</h4>
-      <p>Här vaskar du guld. Med raden under bilden byter du till en annan bäck som du redan har biljett till. Varje bäck har sina egna fynd och sina egna vantar.</p>
+      <p>Här vaskar du guld. Med raden under bilden byter du till en annan bäck som du redan har biljett till. Varje bäck har sina egna fynd.</p>
       <h4>Byn</h4>
       <ul>
         <li><b>Guldsmed</b>: sälj dina fynd. Guldpriset ändras varje dag (▲ högt, ▼ lågt). Ädelstenar och skatter har alltid samma pris.</li>
-        <li><b>Järnhandel</b>: bättre pannor ger fler fynd per panna. Med <b>Använd</b> byter du panna. Det stora sållet går snabbare, och med luppen ser du guldet glittra tidigare.</li>
+        <li><b>Järnhandel</b>: bättre pannor ger fler fynd per panna. Med <b>Använd</b> byter du panna. Det stora sållet går snabbare, och med luppen ser du guldet glittra tidigare. Varje panna du har kan uppgraderas till en <b>stor</b> version: mer grus, alltså fler fynd per panna, men att såll och skölja tar lite längre tid. Uppgraderingen kostar hälften av priset på nästa panna.</li>
         <li><b>Snickare</b>: möbler till stugan.</li>
         <li><b>Station</b>: köp biljett till en ny bäck.</li>
       </ul>
@@ -250,11 +250,11 @@ const EN = {
     ['🗺️', 'The screens', `
       <p>At the top you see where you are, the day and time, and your money in kronor (kr). The menu below has four buttons:</p>
       <h4>Stream</h4>
-      <p>This is where you pan. The row under the picture switches to another stream you already have a ticket for. Every stream has its own finds and its own mittens.</p>
+      <p>This is where you pan. The row under the picture switches to another stream you already have a ticket for. Every stream has its own finds.</p>
       <h4>Village</h4>
       <ul>
         <li><b>Goldsmith</b>: sell your finds. The gold price changes daily (▲ high, ▼ low). Gems and treasures always fetch the same.</li>
-        <li><b>Hardware</b>: better pans give more finds per pan. Tap <b>Use</b> to switch pans. The big sieve is faster, and with the loupe you see gold glitter sooner.</li>
+        <li><b>Hardware</b>: better pans give more finds per pan. Tap <b>Use</b> to switch pans. The big sieve is faster, and with the loupe you see gold glitter sooner. Every pan you own can be upgraded to a <b>large</b> version: more gravel, so more finds per pan, but sieving and washing take a bit longer. The upgrade costs half the price of the next pan.</li>
         <li><b>Furniture</b>: everything for your stuga.</li>
         <li><b>Station</b>: buy a ticket to a new stream.</li>
       </ul>

@@ -52,6 +52,12 @@ export const PANS = {
 
 export const PAN_ORDER = ['tin', 'copper', 'riffle', 'master'];
 for (const k of PAN_ORDER) PANS[k].key = k;
+// Upgrade naar de grote versie van dezelfde pan: de helft van de prijs van de volgende pan.
+// De meesterpan heeft geen volgende pan; die upgrade is 3000 kr (nog te bepalen).
+PAN_ORDER.forEach((k, i) => {
+  const next = PANS[PAN_ORDER[i + 1]];
+  PANS[k].upgrade = next ? Math.round(next.price / 2) : 3000;
+});
 
 export const TOOLS = {
   sieve: { sv: 'stort såll', price: 150 },
