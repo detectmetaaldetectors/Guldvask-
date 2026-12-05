@@ -23,6 +23,18 @@ const fresh = () => ({
 });
 
 let state = load();
+// Testgeld: open het spel met #testgeld=100000 om je geld eenmalig aan te vullen (om alles te kunnen testen).
+// Het stukje wordt daarna uit de adresbalk gehaald, zodat herladen het niet nog eens bijschrijft.
+{
+  const m = location.hash.match(/testgeld=(\d{1,7})/);
+  if (m) {
+    const add = Math.min(+m[1], 1000000);
+    state.kr += add;
+    save();
+    history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(() => toast(`🧪 +${kr(add)}`), 1200);
+  }
+}
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
