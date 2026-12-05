@@ -4,6 +4,7 @@ import './style.css';
 import { helpHtml, helpLabel } from './help.js';
 import { FINDS, FIND_ORDER, LOCATIONS, LOCATION_ORDER, PANS, PAN_ORDER, TOOLS, LIGHTS, LIGHT_ORDER, SUPPLIES, CHARGE_PANS, UV_DAY_COST, FURNITURE, MORNING_NOTE_COUNT, goldRate, priceOf } from './data.js';
 import { Pan } from './pan.js';
+import { rollQuality, qArr, valueOf, visit, LOPPIS_FINDS, STALL_SLOTS, MODES } from './loppis.js';
 import { locationScene, villageScene, roomScene, findIcon, nightAmount } from './scenes.js';
 import { art, hasArt, preloadArt } from './art.js';
 import { titleScene, preloadTitleScene, syncTitleFrame } from './titlescene.js';
@@ -18,6 +19,7 @@ const fresh = () => ({
   inv: {}, seen: {}, owned: [], stats: { pans: 0, earned: 0, gold: 0 }, sound: true, vib: true,
   introDone: false, eveningWarned: false, lateWarned: false, motion: false, tapSens: 'mid',
   lampOn: null, lampFuel: {}, charging: {}, oil: 0, batteries: 0,
+  q: {}, stall: [], loppisMode: 'fair', stallId: 0,
 });
 
 let state = load();
@@ -168,6 +170,15 @@ const pan = new Pan($('#pan'), {
   },
   onEmptyTap: () => doScoop(),
   onCollect: (type, n = 1) => {
+    if (LOPPIS_FINDS.includes(type)) {
+      // kwaliteit 1-5 sterren; onder UV-licht zie je mooiere edelstenen en erts
+      const a = qArr(state, type);
+      for (let i = 0; i < n; i++) {
+        const q = rollQuality(type, activeLight() === 'uvlamp');
+        a[q]++;
+        if (q >= 2) setTimeout(() => toast(t('toast.quality', { stars: stars(q), name: findName(type), q: t(`q.${q}`) })), 300);
+      }
+    }
     state.inv[type] = (state.inv[type] || 0) + n;
     if (FINDS[type].kind === 'gold') state.stats.gold += n;
     if (!state.seen[type]) {
@@ -183,6 +194,8 @@ const pan = new Pan($('#pan'), {
   onDone: ({ large, zones } = {}) => {
     state.stats.pans++;
     useLamp();
+    // terwijl je werkt, komt er soms iemand langs je loppis
+    if (state.stall.length && Math.random() < 0.4) loppisSale(visit(state));
     // XP-pan: elke extra zone die je echt gebruikt, kost wat dagtijd
     state.t = Math.min(1, state.t + (large ? 0.08 : 0.065) + 0.02 * Math.max(0, (zones || 0) - 1));
     if (state.t >= 0.84 && !state.eveningWarned) {
@@ -451,7 +464,7 @@ function show(name) {
 }
 
 // ---------- Dorp ----------
-const SHOPS = ['guldsmed', 'jarn', 'snickare', 'station'];
+const SHOPS = ['guldsmed', 'jarn', 'snickare', 'station', 'loppis'];
 function renderDorp() {
   const el = $('#s-dorp');
   const keepScroll = $('.screens').scrollTop;
@@ -462,7 +475,8 @@ function renderDorp() {
     const mood = rate >= 1.1 ? t('shop.rateUp') : rate <= 0.9 ? t('shop.rateDown') : t('shop.rateEven');
     const rows = FIND_ORDER.filter((k) => state.inv[k]).map((k) => {
       const f = FINDS[k]; const n = state.inv[k]; const p = priceOf(k, state.day);
-      return `<li class="row">${findIcon(k, f)}<div class="grow"><b>${findName(k)}</b>${svTag(f.sv)}<small>${n} × ${kr(p)}</small></div>
+      const better = LOPPIS_FINDS.includes(k) ? qArr(state, k).slice(1).reduce((x, y) => x + y, 0) : 0;
+      return `<li class="row">${findIcon(k, f)}<div class="grow"><b>${findName(k)}</b>${svTag(f.sv)}<small>${n} × ${kr(p)}</small>${better ? `<small class="qhint">★ ${t('loppis.betterHint', { n: better })}</small>` : ''}</div>
         <button class="btn small" data-sell="${k}">${t('shop.sell')}<br><b>${kr(n * p)}</b></button></li>`;
     }).join('');
     body = `<p class="shopkeep"><img class="keeper" src="${art('shop-astrid')}" alt="" width="52" height="52"><span><b>${t('shop.astrid')}:</b> “${invCount() ? t('shop.astridHas') : t('shop.astridEmpty')}”</span></p>
@@ -500,6 +514,8 @@ function renderDorp() {
         return `<li class="row">${hasArt('furn-' + f.id) ? `<img class="shop-ico" src="${art('furn-' + f.id)}" alt="" width="40" height="40" loading="lazy">` : `<span class="emoji">${FURN_EMOJI[f.id]}</span>`}<div class="grow"><b>${t(`furn.${f.id}`)}</b>${svTag(f.sv)}</div>${own ? `<span class="tag">${t('shop.inStuga')}</span>`
           : `<button class="btn small ${state.kr >= f.price ? 'primary' : ''}" data-buyfurn="${f.id}" ${state.kr < f.price ? 'disabled' : ''}>${kr(f.price)}</button>`}</li>`;
       }).join('') + '</ul>';
+  } else if (shopTab === 'loppis') {
+    body = loppisBody();
   } else {
     body = `<p class="shopkeep"><img class="keeper" src="${art('shop-station')}" alt="" width="52" height="52"><span><b>${t('shop.stationName')}:</b> “${t('shop.stationSays')}”</span></p><ul class="cards">` +
       LOCATION_ORDER.map((k) => {
@@ -542,6 +558,9 @@ $('#s-dorp').addEventListener('click', (e) => {
   if (d.shop) { shopTab = d.shop; renderDorp(); $('.screens').scrollTop = 0; return; }
   const scroller = $('.screens');
   const keep = scroller.scrollTop;
+  if (d.lmode) { state.loppisMode = d.lmode; save(); renderDorp(); scroller.scrollTop = keep; return; }
+  if (d.list) { loppisList(d.list); save(); renderTop(); renderDorp(); scroller.scrollTop = keep; return; }
+  if (d.unlist) { loppisUnlist(+d.unlist); save(); renderTop(); renderDorp(); scroller.scrollTop = keep; return; }
   if (d.sell) sell([d.sell]);
   else if ('sellall' in d) sell(Object.keys(state.inv));
   else if (d.buypan) {
@@ -612,6 +631,7 @@ function sell(keys) {
     const n = state.inv[k] || 0;
     total += n * priceOf(k, state.day);
     delete state.inv[k];
+    if (state.q) delete state.q[k];
   }
   if (!total) return;
   state.kr += total;
@@ -619,6 +639,96 @@ function sell(keys) {
   audio.coins();
   audio.buzz(15);
   toast(t('toast.sold', { amount: kr(total) }));
+}
+
+// ---------- Loppis ----------
+const stars = (q) => '★'.repeat(q + 1) + '☆'.repeat(4 - q);
+function itemName(it) {
+  if (it.kind === 'find') return findName(it.key);
+  if (it.kind === 'pan') return (it.large ? t('shop.largeName', { name: lowerFirst(t(`pan.${it.key}`)) }) : t(`pan.${it.key}`));
+  if (it.kind === 'light') return t(`light.${it.key}`);
+  return t(`furn.${it.key}`);
+}
+function itemIcon(it) {
+  if (it.kind === 'find') return findIcon(it.key, FINDS[it.key]);
+  const src = art((it.kind === 'pan' ? 'pan-' : it.kind === 'light' ? 'tool-' : 'furn-') + it.key);
+  return src ? `<img class="shop-ico" src="${src}" alt="" width="40" height="40">` : `<span class="emoji">${FURN_EMOJI[it.key] || '📦'}</span>`;
+}
+// Alles wat je nu neer kunt leggen
+function loppisCandidates() {
+  const out = [];
+  for (const k of FIND_ORDER) {
+    if (!LOPPIS_FINDS.includes(k) || !state.inv[k]) continue;
+    qArr(state, k).forEach((n, q) => { if (n > 0) out.push({ kind: 'find', key: k, q, n }); });
+  }
+  for (const k of PAN_ORDER) if (state.pans.includes(k) && k !== state.pan && state.pans.length > 1) out.push({ kind: 'pan', key: k, large: state.large.includes(k), n: 1 });
+  for (const k of LIGHT_ORDER) if (state.tools.includes(k)) out.push({ kind: 'light', key: k, n: 1 });
+  for (const f of FURNITURE) if (state.owned.includes(f.id)) out.push({ kind: 'furn', key: f.id, n: 1 });
+  return out;
+}
+const candId = (c) => [c.kind, c.key, c.q ?? ''].join(':');
+function loppisBody() {
+  const mode = state.loppisMode || 'fair';
+  const full = state.stall.length >= STALL_SLOTS;
+  const modes = Object.keys(MODES).map((m) => `<button class="${m === mode ? 'on' : ''}" data-lmode="${m}">${t(`loppis.mode.${m}`)}</button>`).join('');
+  const stall = state.stall.length ? `<ul class="list">${state.stall.map((it) => `<li class="row">${itemIcon(it)}<div class="grow"><b>${itemName(it)}</b>${it.kind === 'find' ? ` <span class="stars">${stars(it.q)}</span>` : ''}<small>${kr(it.price)} · ${t(`loppis.mode.${it.mode}`)}</small></div>
+      <button class="btn small" data-unlist="${it.id}">${t('loppis.back')}</button></li>`).join('')}</ul>` : `<p class="muted">${t('loppis.stallEmpty')}</p>`;
+  const cands = loppisCandidates();
+  const row = (c) => {
+    const v = valueOf(c, state.day, state); const price = Math.max(1, Math.round(v * MODES[mode]));
+    return `<li class="row">${itemIcon(c)}<div class="grow"><b>${itemName(c)}</b>${c.kind === 'find' ? ` <span class="stars">${stars(c.q)}</span>` : ''}<small>${c.kind === 'find' ? `${c.n}× · ${t(`q.${c.q}`)} · ` : ''}${t('loppis.value', { amount: kr(v) })}</small></div>
+      <button class="btn small ${full ? '' : 'primary'}" data-list="${candId(c)}" ${full ? 'disabled' : ''}>${t('loppis.list', { amount: kr(price) })}</button></li>`;
+  };
+  const finds = cands.filter((c) => c.kind === 'find'); const things = cands.filter((c) => c.kind !== 'find');
+  return `<p class="shopkeep"><span class="keeper emoji-keeper">🧺</span><span><b>${t('loppis.name')}:</b> “${t('loppis.says')}”</span></p>
+    <div class="seg lmodes">${modes}</div>
+    <h3>${t('loppis.stall')} <small>${state.stall.length}/${STALL_SLOTS}</small></h3>${stall}
+    ${full ? `<p class="muted">${t('loppis.full')}</p>` : ''}
+    ${cands.length ? '' : `<p class="muted">${t('loppis.nothing')}</p>`}
+    ${finds.length ? `<h3>${t('loppis.finds')}</h3><ul class="list">${finds.map(row).join('')}</ul>` : ''}
+    ${things.length ? `<h3>${t('loppis.things')}</h3><ul class="list">${things.map(row).join('')}</ul>` : ''}`;
+}
+function loppisList(id) {
+  if (state.stall.length >= STALL_SLOTS) return;
+  const c = loppisCandidates().find((x) => candId(x) === id);
+  if (!c) return;
+  const mode = state.loppisMode || 'fair';
+  const it = { id: ++state.stallId, kind: c.kind, key: c.key, mode };
+  if (c.kind === 'find') {
+    it.q = c.q;
+    const a = qArr(state, c.key); a[c.q]--; state.inv[c.key]--;
+    if (state.inv[c.key] <= 0) delete state.inv[c.key];
+  } else if (c.kind === 'pan') {
+    it.large = state.large.includes(c.key);
+    state.pans = state.pans.filter((k) => k !== c.key); state.large = state.large.filter((k) => k !== c.key);
+  } else if (c.kind === 'light') {
+    it.fuel = state.lampFuel[c.key] ?? 0;
+    state.tools = state.tools.filter((k) => k !== c.key); delete state.charging[c.key];
+    if (state.lampOn === c.key) state.lampOn = null;
+  } else {
+    state.owned = state.owned.filter((k) => k !== c.key);
+  }
+  it.price = Math.max(1, Math.round(valueOf(it, state.day, state) * MODES[mode]));
+  state.stall.push(it);
+  audio.thud();
+}
+function loppisUnlist(id) {
+  const it = state.stall.find((x) => x.id === id);
+  if (!it) return;
+  state.stall = state.stall.filter((x) => x !== it);
+  if (it.kind === 'find') { const a = qArr(state, it.key); state.inv[it.key] = (state.inv[it.key] || 0) + 1; a[it.q]++; }
+  else if (it.kind === 'pan') { state.pans.push(it.key); if (it.large) state.large.push(it.key); }
+  else if (it.kind === 'light') { state.tools.push(it.key); state.lampFuel[it.key] = it.fuel ?? LIGHTS[it.key].pans; }
+  else state.owned.push(it.key);
+}
+// Een koper heeft iets gekocht
+function loppisSale(res, quiet = false) {
+  if (!res) return null;
+  const { item, buyer } = res;
+  state.kr += item.price;
+  state.stats.earned += item.price;
+  if (!quiet) { audio.coins(); toast(t('toast.loppisSold', { buyer: t(`buyer.${buyer}`), name: itemName(item), amount: kr(item.price) })); }
+  return res;
 }
 
 // ---------- Stuga ----------
@@ -654,8 +764,13 @@ function sleep() {
   state.lateWarned = false;
   const note = t(`note.${(state.day * 7) % MORNING_NOTE_COUNT}`);
   const rate = goldRate(state.day);
+  // 's ochtends komen er een paar kopers langs je loppis
+  const sold = [];
+  for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n && state.stall.length; i++) { const r = loppisSale(visit(state), true); if (r) sold.push(r); }
+  if (sold.length) audio.coins();
   save();
-  modal(`<div class="sleep"><div class="moon">🌙 ✨</div><h2>${t('sleep.day', { n: state.day })}</h2><p>${note}</p>
+  const soldHtml = sold.length ? `<div class="sold"><p><b>${t('sleep.loppis')}</b></p><ul>${sold.map(({ item, buyer }) => `<li>${itemName(item)} → ${t(`buyer.${buyer}`)}: <b>${kr(item.price)}</b></li>`).join('')}</ul></div>` : '';
+  modal(`<div class="sleep"><div class="moon">🌙 ✨</div><h2>${t('sleep.day', { n: state.day })}</h2><p>${note}</p>${soldHtml}
     <p class="rate-line">${t('shop.rate')}: <b>${rate > 1 ? '▲' : rate < 1 ? '▼' : '●'} ${Math.round(rate * 100)}%</b></p>
     <button class="btn primary wide" data-close>${t('sleep.ok')}</button></div>`);
   audio.chime();
@@ -683,7 +798,7 @@ function renderRugzak() {
   $('#s-rugzak').innerHTML = `
     <div class="panel">
       <h3>${t('bag.pouch')}</h3>
-      ${items.length ? `<ul class="grid">${items.map((k) => `<li>${findIcon(k, FINDS[k], 38)}<b>${state.inv[k]}×</b><small>${findName(k)}</small></li>`).join('')}</ul>
+      ${items.length ? `<ul class="grid">${items.map((k) => { const best = LOPPIS_FINDS.includes(k) ? qArr(state, k).reduce((m, n, i) => (n > 0 ? i : m), 0) : 0; return `<li>${findIcon(k, FINDS[k], 38)}<b>${state.inv[k]}×</b><small>${findName(k)}</small>${best ? `<span class="stars small">${stars(best)}</span>` : ''}</li>`; }).join('')}</ul>
         <p class="muted">${t('bag.value', { amount: kr(invValue()) })}</p>` : `<p class="muted">${t('bag.empty')}</p>`}
       <h3>${t('bag.collection')} <small>${found}/${FIND_ORDER.length}</small></h3>
       <ul class="grid coll">${FIND_ORDER.map((k) => state.seen[k]

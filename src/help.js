@@ -76,6 +76,7 @@ const NL = {
         <li><b>IJzerwaren</b>: betere pannen geven meer vondsten per pan. Met <b>Gebruik</b> wissel je van pan. Met de grote zeef zeef je sneller, en met de loep zie je goud eerder glinsteren. Elke pan die je hebt, kun je upgraden naar een <b>grote</b> versie: meer grind, dus meer vondsten per pan, maar zeven en wassen duurt wat langer. De upgrade kost de helft van de prijs van de volgende pan. Bij de XP-pan krijg je gratis de XP-classifier: daarmee zeef je het snelst. Onder <b>Licht</b> koop je lampen voor 's avonds en 's nachts: de stormlamp, de hoofdlamp (meer goud en goudstof) en de hoofdlamp met UV (ook meer edelstenen). Er brandt er één tegelijk: kies hem met de lampknop onder de pan. De stormlamp gaat het langst mee (lampolie), de hoofdlamp korter en de UV-lamp het kortst (batterijen). Zonder reservebatterijen moet een lege hoofdlamp 20 pannen aan de oplader.</li>
         <li><b>Meubels</b>: alles voor je stuga.</li>
         <li><b>Station</b>: koop een kaartje naar een nieuwe beek.</li>
+        <li><b>Loppis</b>: je eigen tweedehandskraam. Leg vondsten, oude pannen, lampen en meubels neer en kies een prijs: snel, eerlijk of hoog. Kopers komen langs terwijl je werkt en vooral 's ochtends. Vondsten hebben een kwaliteit van één tot vijf sterren; op de loppis brengt een mooie steen of een bijzonder klompje veel meer op dan bij de goudsmid.</li>
       </ul>
       <h4>Stuga</h4>
       <p>Je huisje. Elk meubelstuk maakt het gezelliger (<i>mys</i>). Tik op de kat Kanelbulle om hem te aaien. Met <b>Slapen tot morgen</b> begin je een nieuwe dag.</p>
@@ -171,6 +172,7 @@ const SV = {
         <li><b>Järnhandel</b>: bättre pannor ger fler fynd per panna. Med <b>Använd</b> byter du panna. Det stora sållet går snabbare, och med luppen ser du guldet glittra tidigare. Varje panna du har kan uppgraderas till en <b>stor</b> version: mer grus, alltså fler fynd per panna, men att såll och skölja tar lite längre tid. Uppgraderingen kostar hälften av priset på nästa panna. Med XP-pannan får du XP-klassificeraren gratis: med den sållar du snabbast. Under <b>Ljus</b> köper du lampor för kväll och natt: stormlyktan, pannlampan (mer guld och guldstoft) och pannlampan med UV (även fler ädelstenar). En lampa lyser åt gången: välj den med lampknappen under pannan. Stormlyktan räcker längst (lampolja), pannlampan kortare och UV-lampan kortast (batterier). Utan reservbatterier måste en tom pannlampa laddas i 20 pannor.</li>
         <li><b>Snickare</b>: möbler till stugan.</li>
         <li><b>Station</b>: köp biljett till en ny bäck.</li>
+        <li><b>Loppis</b>: ditt eget second hand-bord. Lägg fram fynd, gamla pannor, lampor och möbler och välj ett pris: snabbt, rättvist eller högt. Köpare kommer förbi medan du arbetar och mest på morgonen. Fynd har en kvalitet på en till fem stjärnor; på loppisen ger en fin sten eller en speciell klimp mycket mer än hos guldsmeden.</li>
       </ul>
       <h4>Stugan</h4>
       <p>Ditt hus. Varje möbel gör det mysigare. Tryck på katten Kanelbulle för att klappa honom. Med <b>Sov till i morgon</b> börjar en ny dag.</p>
@@ -266,6 +268,7 @@ const EN = {
         <li><b>Hardware</b>: better pans give more finds per pan. Tap <b>Use</b> to switch pans. The big sieve is faster, and with the loupe you see gold glitter sooner. Every pan you own can be upgraded to a <b>large</b> version: more gravel, so more finds per pan, but sieving and washing take a bit longer. The upgrade costs half the price of the next pan. The XP pan comes with a free XP classifier: it sieves the fastest. Under <b>Light</b> you buy lamps for the evening and night: the storm lantern, the head torch (more gold and gold dust) and the head torch with UV (more gems too). One lamp burns at a time: choose it with the lamp button under the pan. The storm lantern lasts longest (lamp oil), the head torch shorter and the UV torch shortest (batteries). Without spare batteries an empty head torch has to charge for 20 pans.</li>
         <li><b>Furniture</b>: everything for your stuga.</li>
         <li><b>Station</b>: buy a ticket to a new stream.</li>
+        <li><b>Flea market</b>: your own second-hand stall. Put out finds, old pans, lamps and furniture and choose a price: quick, fair or high. Buyers come by while you work and mostly in the morning. Finds have a quality of one to five stars; at the flea market a fine stone or a special nugget fetches much more than at the goldsmith.</li>
       </ul>
       <h4>Cabin</h4>
       <p>Your cottage. Every piece of furniture makes it cosier (<i>mys</i>). Tap Kanelbulle the cat to pet him. <b>Sleep until morning</b> starts a new day.</p>
