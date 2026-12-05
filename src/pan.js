@@ -92,6 +92,7 @@ export class Pan {
     this.spin = 0; this.swirlAngle = 0; this.energy = 0; this.dir = 1; this.swirlTotal = 0;
     this.sieveEnergy = 0;
     this.rot = 0; this.rotTarget = 0; this.dust = null; this.dustPend = null; this.tapKick = 0;
+    this.sensorSide = 0; this.touchSide = 0; this.side = 0;
     this.zoneTime = { coarse: 0, fine: 0, smooth: 0, snake: 0 }; this.zoneOrder = []; this.snakeSpecks = [];
     this.wobX = 0; this.wobY = 0;
     this.pointer = null;
@@ -291,6 +292,9 @@ export class Pan {
         // heen en weer = schudden, omhoog = kantelen (de voorrand gaat het water in)
         if (Math.abs(dx) > Math.abs(dy) * 1.2) this.shake = Math.min(1.6, this.shake + (Math.abs(dx) / R) * 1.5);
         else this.touchTilt = clamp(this.touchTilt - (dy / R) * 1.4, 0, 1);
+      } else if (this.stage === 'reveal' && this.dustPend && this.dustPend.sep < 1) {
+        // goudstof: zijwaarts vegen kantelt de pan naar links of rechts (zoals de telefoon kantelen)
+        this.touchSide = clamp(this.touchSide + (dx / R) * 1.6, -1, 1);
       } else if (this.stage === 'reveal') {
         const a0 = Math.atan2(pr.y - this.cy, pr.x - this.cx);
         const a1 = Math.atan2(p.y - this.cy, p.x - this.cx);
@@ -310,6 +314,7 @@ export class Pan {
       if (!pr || pr.id !== e.pointerId) return;
       this.pointer = null;
       this.touchTilt = 0; // loslaten: de pan komt weer plat
+      this.touchSide = 0;
       if (pr.moved < 14) this.tap(pr.sx, pr.sy);
     };
     c.addEventListener('pointerup', end);
@@ -324,10 +329,11 @@ export class Pan {
   // Pan-coördinaten (eenheidscirkel) naar het scherm, met kanteling en schudden.
   get sy() { return 1 - this.tilt * 0.28; }
   get pcx() { return this.cx + this.wobX; }
+  get sx() { return 1 - Math.abs(this.side || 0) * 0.08; }
   get pcy() { return this.cy + this.wobY - this.tilt * this.R * 0.1; }
   toScreen(x, y) {
     if (this.rot) { const c = Math.cos(this.rot); const s = Math.sin(this.rot); const rx = x * c - y * s; y = x * s + y * c; x = rx; }
-    return [this.pcx + x * this.R, this.pcy + y * this.R * this.sy];
+    return [this.pcx + x * this.R * this.sx, this.pcy + y * this.R * this.sy];
   }
 
   tap(x, y) {
@@ -580,22 +586,31 @@ export class Pan {
     for (let i = 0; i < 70; i++) {
       const u = rand(-1.05, 1.05);
       const hx = u * 0.42 + rand(-0.03, 0.03); const hy = 0.16 + 0.09 * u * u + rand(-0.05, 0.05);
-      const side = Math.random() < 0.5 ? -1 : 1;
-      cover.push({ hx, hy, ax: hx * 1.08, ay: hy + side * rand(0.16, 0.36), s: rand(1.6, 2.6), c: i % 2 ? '#24211e' : '#34302b' });
+      cover.push({ hx, hy, dx: rand(0.2, 0.42), dy: rand(-0.05, 0.12), s: rand(1.6, 2.6), c: i % 2 ? '#24211e' : '#34302b' });
     }
-    this.dustPend = { n, sep: 0, line, cover, lastTap: -9, run: 0, loose: false };
+    this.dustPend = { n, sep: 0, line, cover, lastTap: -9, run: 0, loose: false, sideS: 0 };
     this.hooks.onDustFound?.(n);
   }
   /** Eén tik tegen de rand (sensor of knop). Snelle tikjes achter elkaar schudden het goud los. */
   registerTap() {
+    if (this.stage !== 'reveal') return false;
+    // elke tik laat het zwarte zand een stukje naar de lage kant springen (inertie: goud is zwaarder)
+    const tilted = Math.min(1, Math.abs(this.side) / 0.35);
+    for (const g of this.grains) {
+      if (g.fadeOut || g.kind !== 'black') continue;
+      g.x += Math.sign(this.side || 0) * 0.025 * tilted * g.k + rand(-0.006, 0.006);
+      g.y += rand(-0.006, 0.006);
+      const r = Math.hypot(g.x, g.y); if (r > 0.9) { g.x *= 0.9 / r; g.y *= 0.9 / r; }
+    }
+    this.tapKick = 1;
     const D = this.dustPend;
-    if (!D || this.stage !== 'reveal' || D.sep >= 1) return false;
+    if (!D || D.sep >= 1) { audio.thud(); return true; }
     const gap = this.time - D.lastTap;
     D.lastTap = this.time;
     D.run = gap < 0.45 ? D.run + 1 : 1;
-    // drie reeksen van een stuk of tien snelle tikjes zijn genoeg
-    D.sep = Math.min(1, D.sep + (gap < 0.45 ? 0.036 : 0.02));
-    this.tapKick = 1;
+    // gekanteld tikken scheidt het goud; plat tikken helpt maar een beetje
+    // (drie reeksen van een stuk of tien snelle tikjes met de pan schuin zijn genoeg)
+    D.sep = Math.min(1, D.sep + (gap < 0.45 ? 0.036 : 0.02) * (0.25 + 0.75 * tilted));
     const [x, y] = this.toScreen(0, 0.2);
     this.splash(x + rand(-40, 40), y, 3, '#2a2622');
     audio.thud();
@@ -755,14 +770,26 @@ export class Pan {
       else if (!ready && st === 'ready') this.setStage('pan');
     } else if (st === 'reveal') {
       this.energy *= Math.exp(-dt * 1.8);
-      this.energy = Math.min(2, this.energy + sensorShake * 0.5);
       const E = this.energy;
+      // links/rechts kantelen (telefoon of zijwaarts vegen): het lichte zwarte zand glijdt naar de lage kant,
+      // het zware goud blijft liggen
+      const wantSide = Math.abs(this.touchSide) > Math.abs(this.sensorSide) ? this.touchSide : this.sensorSide;
+      this.side += (wantSide - this.side) * Math.min(1, dt * 6);
+      if (Math.abs(this.side) > 0.12) {
+        for (const g of this.grains) {
+          if (g.fadeOut || g.kind !== 'black') continue;
+          g.x += this.side * dt * 0.12 * g.k;
+          const r = Math.hypot(g.x, g.y); if (r > 0.9) { g.x *= 0.9 / r; g.y *= 0.9 / r; }
+        }
+      }
       this.spin += ((this.dir || 1) * E * 3 - this.spin) * Math.min(1, dt * 5);
       this.swirlAngle += this.spin * dt;
       this.wobX = Math.cos(this.swirlAngle * 1.3) * Math.min(5, E * 3);
       this.wobY = Math.sin(this.swirlAngle * 1.3) * Math.min(5, E * 3);
       this.tapKick *= Math.exp(-dt * 14);
       this.wobY += Math.sin(this.time * 70) * 3 * this.tapKick;
+      this.wobX += this.side * 7; // de pan helt zichtbaar over
+      if (this.dustPend) this.dustPend.sideS += ((Math.abs(this.side) > 0.12 ? Math.sign(this.side) : this.dustPend.sideS) - this.dustPend.sideS) * Math.min(1, dt * 3);
       // stopt het tikken, dan zakt het zwarte zand langzaam terug over het stof
       const D = this.dustPend;
       if (D && D.sep < 1 && this.time - D.lastTap > 1.5) D.sep = Math.max(0, D.sep - 0.015 * dt);
@@ -1137,7 +1164,9 @@ export class Pan {
     if (st === 'reveal' && this.dustPend) {
       const D = this.dustPend; const e = D.sep * D.sep * (3 - 2 * D.sep);
       for (const c of D.cover) {
-        const [px, py] = this.toScreen(c.hx + (c.ax - c.hx) * e, c.hy + (c.ay - c.hy) * e);
+        // het zwarte zand schuift naar de kant waar je de pan heen kantelt
+        const sd = Math.abs(D.sideS) > 0.05 ? D.sideS : (c.hx < 0 ? -0.6 : 0.6);
+        const [px, py] = this.toScreen(c.hx + sd * c.dx * e, c.hy + c.dy * e);
         ctx.fillStyle = c.c; ctx.fillRect(px - c.s / 2, py - c.s / 2, c.s, c.s);
       }
       if (D.sep >= 1) {

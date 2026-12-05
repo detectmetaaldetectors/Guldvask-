@@ -55,11 +55,11 @@ const NL = {
         <li><b>👐 Til de pan op</b>: verschijnt als het lichte zand weg is.</li>
         <li><b>🧪 Zuig het zichtbare goud op</b>: pakt alles wat je al blootgelegd hebt.</li>
         <li><b>↶ ↷</b> (alleen de XP-pan): draait de pan. De zone bovenaan is de zone waar het water overheen stroomt als je kantelt. Je kunt ook op een zone tikken om hem naar boven te draaien.</li>
-        <li><b>👋 Tik</b>: verschijnt in de laatste stap als er stof tussen het zwarte zand zit en Bewegen uit staat. Tik snel, ongeveer tien keer per keer, en herhaal dat.</li>
+        <li><b>👋 Tik</b>: verschijnt in de laatste stap als er stof tussen het zwarte zand zit en Bewegen uit staat. Houd de pan schuin (veeg hem opzij, of kantel je telefoon naar links of rechts) en tik snel, ongeveer tien keer per keer. Het lichte zwarte zand springt naar de lage kant, het zware goud blijft liggen als een gouden lijn. Plat tikken helpt maar een beetje, schudden helpt niet.</li>
         <li><b>🌙 Naar huis om te slapen</b>: verschijnt laat op de avond.</li>
       </ul>
       <h4>📱 Bewegen</h4>
-      <p>Met <b>Bewegen: aan</b> schud je de pan door je telefoon te schudden, en spoel je door de bovenkant voorover te kantelen. De knoppen Schud en Kantel verdwijnen dan. Vegen blijft gewoon werken. In de laatste stap tik je dan met de zijkant van je hand tegen de zijkant van je telefoon in plaats van op de knop Tik. Op een iPhone vraagt Safari eerst om toestemming.</p>
+      <p>Met <b>Bewegen: aan</b> schud je de pan door je telefoon te schudden, en spoel je door de bovenkant voorover te kantelen. De knoppen Schud en Kantel verdwijnen dan. Vegen blijft gewoon werken. In de laatste stap kantel je de telefoon naar links of rechts en tik je met je hand tegen de zijkant, in plaats van op de knop Tik. Schudden doet in die stap niets. Op een iPhone vraagt Safari eerst om toestemming.</p>
       <h4>De balken onder de pan</h4>
       <ul>
         <li><b>Goud gezakt</b>: hoeveel van het goud al op de bodem ligt. Bij vol (goud gekleurd) kun je veilig spoelen.</li>
@@ -151,11 +151,11 @@ const SV = {
         <li><b>👐 Lyft pannan</b>: visas när den lätta sanden är borta.</li>
         <li><b>🧪 Sug upp det synliga guldet</b>: tar allt du redan har frilagt.</li>
         <li><b>↶ ↷</b> (bara XP-pannan): vrider pannan. Zonen överst är den som vattnet rinner över när du lutar. Du kan också trycka på en zon för att vrida den uppåt.</li>
-        <li><b>👋 Knacka</b>: visas i sista steget när det finns stoft i den svarta sanden och Rörelse är av. Knacka snabbt, ungefär tio gånger i taget, och upprepa.</li>
+        <li><b>👋 Knacka</b>: visas i sista steget när det finns stoft i den svarta sanden och Rörelse är av. Håll pannan lutad (svep den åt sidan, eller luta telefonen åt vänster eller höger) och knacka snabbt, ungefär tio gånger i taget. Den lätta svarta sanden hoppar mot den låga sidan, det tunga guldet blir kvar som en gyllene linje. Att knacka med pannan plan hjälper bara lite, att skaka hjälper inte.</li>
         <li><b>🌙 Gå hem och sov</b>: visas sent på kvällen.</li>
       </ul>
       <h4>📱 Rörelse</h4>
-      <p>Med <b>Rörelse: på</b> skakar du pannan genom att skaka telefonen, och sköljer genom att luta överkanten framåt. Knapparna Skaka och Luta försvinner då. Att svepa fungerar fortfarande. I sista steget knackar du då mot telefonens sida i stället för på knappen Knacka. På iPhone ber Safari först om lov.</p>
+      <p>Med <b>Rörelse: på</b> skakar du pannan genom att skaka telefonen, och sköljer genom att luta överkanten framåt. Knapparna Skaka och Luta försvinner då. Att svepa fungerar fortfarande. I sista steget lutar du telefonen åt vänster eller höger och knackar med handen mot sidan, i stället för på knappen Knacka. Att skaka gör ingenting i det steget. På iPhone ber Safari först om lov.</p>
       <h4>Mätarna under pannan</h4>
       <ul>
         <li><b>Guldet har sjunkit</b>: hur mycket av guldet som redan ligger på botten. Full (guldfärgad) betyder att du kan skölja säkert.</li>
@@ -247,11 +247,11 @@ const EN = {
         <li><b>👐 Lift the pan</b>: appears once the light sand is gone.</li>
         <li><b>🧪 Suck up the visible gold</b>: collects everything you have uncovered.</li>
         <li><b>↶ ↷</b> (XP pan only): turns the pan. The zone at the top is the one the water flows over when you tilt. You can also tap a zone to turn it to the top.</li>
-        <li><b>👋 Tap</b>: appears in the last step when there is dust in the black sand and Motion is off. Tap quickly, about ten times in a row, and repeat.</li>
+        <li><b>👋 Tap</b>: appears in the last step when there is dust in the black sand and Motion is off. Keep the pan tilted (swipe it sideways, or tilt your phone left or right) and tap quickly, about ten times in a row. The light black sand jumps to the low side, the heavy gold stays behind as a golden line. Tapping with the pan level only helps a little, shaking does not help.</li>
         <li><b>🌙 Go home to sleep</b>: appears late in the evening.</li>
       </ul>
       <h4>📱 Motion</h4>
-      <p>With <b>Motion: on</b> you shake the pan by shaking your phone, and rinse by tipping its top forward. The Shake and Tilt buttons then disappear. Swiping still works. In the last step you then tap against the side of your phone instead of using the Tap button. On an iPhone, Safari asks for permission first.</p>
+      <p>With <b>Motion: on</b> you shake the pan by shaking your phone, and rinse by tipping its top forward. The Shake and Tilt buttons then disappear. Swiping still works. In the last step you tilt your phone left or right and tap its side with your hand, instead of using the Tap button. Shaking does nothing in that step. On an iPhone, Safari asks for permission first.</p>
       <h4>The meters under the pan</h4>
       <ul>
         <li><b>Gold settled</b>: how much of the gold is already on the bottom. Full (gold coloured) means rinsing is safe.</li>

@@ -328,6 +328,7 @@ let baseBeta = null;
 let lastAcc = null;
 let sensorSeen = false;
 let lastTapAt = 0;
+let shakeAvg = 0;
 // Tik-gevoeligheid: hoe hard een schokje moet zijn om als tik te tellen (m/s²). Instelbaar in de rugzak.
 const TAP_LEVEL = { low: 9, mid: 6, high: 4 };
 function onMotion(e) {
@@ -342,16 +343,22 @@ function onMotion(e) {
   }
   const mag = Math.hypot(x, y, z);
   if (!sensorSeen) { sensorSeen = true; if (pan.dustPend) renderControls(); }
-  // laatste stap met goudstof: korte schokjes tellen als tikken tegen de rand
-  if (pan.dustPend && pan.phase === 'reveal') {
+  // laatste stap: alleen een korte, scherpe tik na een rustig moment telt; schudden telt niet
+  // (bij schudden blijft de beweging hoog, dus is het vooraf nooit rustig)
+  const before = shakeAvg;
+  shakeAvg = shakeAvg * 0.85 + mag * 0.15;
+  if (pan.phase === 'reveal') {
+    const level = TAP_LEVEL[state.tapSens] || TAP_LEVEL.mid;
     const now = performance.now();
-    if (mag > (TAP_LEVEL[state.tapSens] || TAP_LEVEL.mid) && now - lastTapAt > 90) { lastTapAt = now; pan.registerTap(); updateMeters(pan.meters()); }
-    return;
+    if (mag > level && before < level * 0.35 && now - lastTapAt > 90) { lastTapAt = now; pan.registerTap(); updateMeters(pan.meters()); }
+    return; // in de laatste stap doet schudden niets
   }
   if (mag > 3) pan.sensorShake = (pan.sensorShake || 0) + Math.min(0.5, (mag - 3) * 0.04);
 }
 function onOrient(e) {
   if (e.beta == null) return;
+  // links/rechts kantelen (rond de lange as van de telefoon) voor de laatste stap
+  if (e.gamma != null) { const g = Math.abs(e.gamma) < 5 ? 0 : e.gamma; pan.sensorSide = Math.max(-1, Math.min(1, g / 30)); }
   if (baseBeta === null) baseBeta = e.beta;
   // de bovenkant van je telefoon voorover kantelen = de voorrand van de pan in het water
   pan.sensorTilt = Math.max(0, Math.min(1, (baseBeta - e.beta - 8) / 25));
