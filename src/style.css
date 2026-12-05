@@ -760,3 +760,5 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .meter .bar.dust i { background: linear-gradient(90deg, #c8921c, #ffe08a); }
 .btn.tap { background: #6b4a2b; color: #fff; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .btn.tap.down { transform: translateY(2px) scale(.98); filter: brightness(1.15); }
+.row .lamp-st { color: var(--pine-3); font-weight: 800; }
+.sub-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }

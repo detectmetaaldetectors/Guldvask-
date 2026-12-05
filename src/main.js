@@ -2,7 +2,7 @@ import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import './style.css';
 import { helpHtml, helpLabel } from './help.js';
-import { FINDS, FIND_ORDER, LOCATIONS, LOCATION_ORDER, PANS, PAN_ORDER, TOOLS, LIGHTS, LIGHT_ORDER, FURNITURE, MORNING_NOTE_COUNT, goldRate, priceOf } from './data.js';
+import { FINDS, FIND_ORDER, LOCATIONS, LOCATION_ORDER, PANS, PAN_ORDER, TOOLS, LIGHTS, LIGHT_ORDER, SUPPLIES, CHARGE_PANS, UV_DAY_COST, FURNITURE, MORNING_NOTE_COUNT, goldRate, priceOf } from './data.js';
 import { Pan } from './pan.js';
 import { locationScene, villageScene, roomScene, findIcon, nightAmount } from './scenes.js';
 import { art, hasArt, preloadArt } from './art.js';
@@ -17,6 +17,7 @@ const fresh = () => ({
   kr: 0, day: 1, t: 0.03, loc: 'adelfors', unlocked: ['adelfors'], pan: 'tin', pans: ['tin'], large: [], tools: [],
   inv: {}, seen: {}, owned: [], stats: { pans: 0, earned: 0, gold: 0 }, sound: true, vib: true,
   introDone: false, eveningWarned: false, lateWarned: false, motion: false, tapSens: 'mid',
+  lampOn: null, lampFuel: {}, charging: {}, oil: 0, batteries: 0,
 });
 
 let state = load();
@@ -28,6 +29,7 @@ function load() {
       s.stats = { ...fresh().stats, ...(s.stats || {}) };
       if (!LOCATIONS[s.loc]) s.loc = 'adelfors';
       if (!PANS[s.pan]) s.pan = 'tin';
+      for (const k of LIGHT_ORDER) if (s.tools.includes(k) && s.lampFuel[k] === undefined) s.lampFuel[k] = LIGHTS[k].pans;
       // de XP-classifier hoort gratis bij de XP-pan (ook bij een oudere spelstand)
       if (s.pans.includes('xp') && !s.tools.includes('xpsieve')) s.tools.push('xpsieve');
       return s;
@@ -106,12 +108,55 @@ const WATER = {
   forest: ['#3f7f7a', '#244f4c'], dala: ['#4a7f8c', '#2a5260'], fell: ['#5a8a99', '#2e5866'], aurora: ['#3d6c80', '#1f3c4f'],
 };
 let lastCoveredToast = 0;
-const bestLight = () => [...LIGHT_ORDER].reverse().find((k) => state.tools.includes(k)) || null;
+// ---------- Lampen: brandstof, batterijen en de oplader ----------
+const lampReady = (k) => !!k && state.tools.includes(k) && (state.lampFuel[k] ?? 0) > 0 && !state.charging[k];
+const activeLight = () => (lampReady(state.lampOn) ? state.lampOn : null);
+function lampStatus(k) {
+  if (state.charging[k]) return t('lamp.charging', { n: state.charging[k] });
+  const f = state.lampFuel[k] ?? 0;
+  return f > 0 ? `${f}/${LIGHTS[k].pans}` : t('lamp.empty');
+}
+// Na elke pan: de lamp die aan stond verbruikt, en de oplader laadt verder.
+function useLamp() {
+  for (const k of Object.keys(state.charging)) {
+    state.charging[k]--;
+    if (state.charging[k] <= 0) { delete state.charging[k]; state.lampFuel[k] = LIGHTS[k].pans; toast(t('toast.lampCharged', { name: t(`light.${k}`) })); }
+  }
+  const k = activeLight();
+  if (!k) return;
+  const dark = nightAmount(state.t) >= 0.3;
+  const cost = dark ? 1 : k === 'uvlamp' ? UV_DAY_COST : 0;
+  if (!cost) return;
+  state.lampFuel[k] = Math.max(0, state.lampFuel[k] - cost);
+  if (state.lampFuel[k] > 0) return;
+  const L = LIGHTS[k];
+  if (L.refill === 'oil') {
+    if (state.oil > 0) { state.oil--; state.lampFuel[k] = L.pans; toast(t('toast.lampOil')); } else toast(t('toast.lampNoOil'));
+  } else if (state.batteries > 0) {
+    state.batteries--; state.lampFuel[k] = L.pans; toast(t('toast.lampBattery', { name: t(`light.${k}`) }));
+  } else {
+    state.charging[k] = CHARGE_PANS; toast(t('toast.lampCharger', { name: t(`light.${k}`), n: CHARGE_PANS }));
+  }
+}
+// Knop onder de pan: wisselt tussen uit en de lampen die je hebt.
+function cycleLamp() {
+  const own = LIGHT_ORDER.filter((k) => state.tools.includes(k));
+  const list = [null, ...own];
+  state.lampOn = list[(list.indexOf(state.lampOn) + 1) % list.length];
+  save();
+  renderControls();
+}
+function lampButton() {
+  if (!LIGHT_ORDER.some((k) => state.tools.includes(k))) return '';
+  const k = state.lampOn;
+  const label = k ? `${LIGHTS[k].icon} ${t(`light.${k}`)} · ${lampStatus(k)}` : `💡 ${t('lamp.off')}`;
+  return `<button class="btn mini ${activeLight() ? 'on' : ''}" id="b-lamp">${label}</button>`;
+}
 const pan = new Pan($('#pan'), {
   getOptions: () => {
     const loc = LOCATIONS[state.loc];
     return {
-      location: loc, pan: PANS[state.pan], large: state.large.includes(state.pan), sieve: state.tools.includes('sieve'), xpSieve: state.tools.includes('xpsieve'), light: bestLight(), loupe: state.tools.includes('loupe'),
+      location: loc, pan: PANS[state.pan], large: state.large.includes(state.pan), sieve: state.tools.includes('sieve'), xpSieve: state.tools.includes('xpsieve'), light: activeLight(), loupe: state.tools.includes('loupe'),
       night: nightAmount(state.t), water: WATER[loc.scene],
     };
   },
@@ -137,6 +182,7 @@ const pan = new Pan($('#pan'), {
   onDustLoose: () => { toast(t('toast.dustLoose')); renderControls(); },
   onDone: ({ large, zones } = {}) => {
     state.stats.pans++;
+    useLamp();
     // XP-pan: elke extra zone die je echt gebruikt, kost wat dagtijd
     state.t = Math.min(1, state.t + (large ? 0.08 : 0.065) + 0.02 * Math.max(0, (zones || 0) - 1));
     if (state.t >= 0.84 && !state.eveningWarned) {
@@ -187,8 +233,9 @@ function renderControls() {
     const late = state.t >= 0.9;
     c.innerHTML = `<button class="btn ${late ? '' : 'primary'} big" id="b-scoop">${t('ctl.scoop')}</button>
       ${late ? `<button class="btn primary big gap" id="b-home">${t('ctl.sleepNow')}</button>` : ''}
-      <div class="sub-row">${motion}</div>`;
+      <div class="sub-row">${motion}${lampButton()}</div>`;
     $('#b-scoop').onclick = doScoop;
+    const lb = $('#b-lamp'); if (lb) lb.onclick = cycleLamp;
     if (late) $('#b-home').onclick = () => show('stuga');
   } else if (st === 'sieve') {
     c.innerHTML = `${steps}<button class="btn big swirl" id="b-h">${t('ctl.sieve')}</button>`;
@@ -439,8 +486,12 @@ function renderDorp() {
       }).join('') + '</ul>' + `<h3>${t('shop.light')}</h3><ul class="list">` +
       LIGHT_ORDER.map((k) => {
         const l = LIGHTS[k]; const own = state.tools.includes(k);
-        return `<li class="row"><img class="shop-ico" src="${art('tool-' + k)}" alt="" width="40" height="40"><div class="grow"><b>${t(`light.${k}`)}</b>${svTag(l.sv)}<small>${t(`ldesc.${k}`)}</small></div>${own ? `<span class="tag">${bestLight() === k ? t('shop.inUse') : t('shop.have')}</span>`
+        return `<li class="row"><img class="shop-ico" src="${art('tool-' + k)}" alt="" width="40" height="40"><div class="grow"><b>${t(`light.${k}`)}</b>${svTag(l.sv)}<small>${t(`ldesc.${k}`)} ${t('lamp.lasts', { n: l.pans })}</small>${own ? `<small class="lamp-st">${lampStatus(k)}</small>` : ''}</div>${own ? `<span class="tag">${state.lampOn === k ? t('shop.inUse') : t('shop.have')}</span>`
           : `<button class="btn small ${state.kr >= l.price ? 'primary' : ''}" data-buylight="${k}" ${state.kr < l.price ? 'disabled' : ''}>${kr(l.price)}</button>`}</li>`;
+      }).join('') + Object.entries(SUPPLIES).map(([k, sp]) => {
+        const have = k === 'oil' ? state.oil : state.batteries;
+        return `<li class="row"><span class="emoji">${sp.icon}</span><div class="grow"><b>${t(`supply.${k}`)}</b>${svTag(sp.sv)}<small>${t(`sdesc.${k}`)}</small><small class="lamp-st">${t('supply.have', { n: have })}</small></div>
+          <button class="btn small ${state.kr >= sp.price ? 'primary' : ''}" data-buysupply="${k}" ${state.kr < sp.price ? 'disabled' : ''}>${kr(sp.price)}</button></li>`;
       }).join('') + '</ul>';
   } else if (shopTab === 'snickare') {
     body = `<p class="shopkeep"><img class="keeper" src="${art('shop-lars')}" alt="" width="52" height="52"><span><b>${t('shop.lars')}:</b> “${t('shop.larsSays')}”</span></p><ul class="list">` +
@@ -503,8 +554,21 @@ $('#s-dorp').addEventListener('click', (e) => {
   } else if (d.buylight) {
     if (!state.tools.includes(d.buylight) && pay(LIGHTS[d.buylight].price)) {
       state.tools.push(d.buylight);
+      state.lampFuel[d.buylight] = LIGHTS[d.buylight].pans; // nieuw: vol
+      if (!state.lampOn) state.lampOn = d.buylight;
       toast(t('toast.boughtTool', { name: t(`light.${d.buylight}`) }));
       audio.chime();
+    }
+  } else if (d.buysupply) {
+    if (pay(SUPPLIES[d.buysupply].price)) {
+      if (d.buysupply === 'oil') state.oil++; else state.batteries++;
+      toast(t('toast.boughtTool', { name: t(`supply.${d.buysupply}`) }));
+      // een lege lamp die hierop wacht, gaat meteen weer
+      for (const k of LIGHT_ORDER) {
+        if (!state.tools.includes(k) || (state.lampFuel[k] ?? 0) > 0) continue;
+        if (LIGHTS[k].refill === 'oil' && state.oil > 0) { state.oil--; state.lampFuel[k] = LIGHTS[k].pans; }
+        else if (LIGHTS[k].refill === 'battery' && state.batteries > 0) { state.batteries--; state.lampFuel[k] = LIGHTS[k].pans; delete state.charging[k]; }
+      }
     }
   } else if (d.upgrade) {
     if (!state.large.includes(d.upgrade) && pay(PANS[d.upgrade].upgrade)) {

@@ -67,13 +67,18 @@ export const TOOLS = {
   xpsieve: { sv: 'XP-klassificerare', price: 0, bundled: 'xp' }, // hoort bij de XP-pan, niet los te koop
 };
 
-// Licht voor het zoeken in het donker. Alleen de beste lamp die je hebt telt.
+// Licht voor het zoeken in het donker. Er brandt er één tegelijk (je kiest zelf welke).
 // find: kans op een extra vondst per pan in het donker. dust: extra goudstof. gem: kans op een extra edelsteen (UV).
+// pans: hoeveel pannen in het donker hij meegaat. refill: wat je nodig hebt om hem weer vol te maken.
 export const LIGHTS = {
-  stormlamp: { sv: 'stormlykta', price: 400, find: 0.35, dust: 0, gem: 0, glint: false },
-  headlamp: { sv: 'pannlampa', price: 900, find: 0.5, dust: 0.25, gem: 0, glint: true },
-  uvlamp: { sv: 'pannlampa med UV', price: 1800, find: 0.5, dust: 0.25, gem: 0.6, glint: true },
+  stormlamp: { sv: 'stormlykta', price: 400, find: 0.35, dust: 0, gem: 0, glint: false, pans: 30, refill: 'oil', icon: '🏮' },
+  headlamp: { sv: 'pannlampa', price: 900, find: 0.5, dust: 0.25, gem: 0, glint: true, pans: 15, refill: 'battery', icon: '🔦' },
+  uvlamp: { sv: 'pannlampa med UV', price: 1800, find: 0.5, dust: 0.25, gem: 0.6, glint: true, pans: 8, refill: 'battery', icon: '🟣' },
 };
+// Bijvullen: een fles lampolie of een set batterijen maakt een lamp weer vol.
+export const SUPPLIES = { oil: { sv: 'lampolja', price: 20, icon: '🛢️' }, battery: { sv: 'batterier', price: 40, icon: '🔋' } };
+export const CHARGE_PANS = 20; // zonder batterijen: zo veel pannen aan de oplader
+export const UV_DAY_COST = 2; // UV overdag gebruikt dubbel zoveel batterij
 export const LIGHT_ORDER = ['stormlamp', 'headlamp', 'uvlamp'];
 
 export const FURNITURE = [

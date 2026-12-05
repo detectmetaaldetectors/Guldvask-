@@ -521,10 +521,12 @@ export class Pan {
     }
   }
 
-  /** De lamp die nu helpt: alleen in het donker, en alleen de beste die je hebt. */
+  /** De lamp die nu helpt: in het donker, of overdag alleen de UV-lamp (mineralen lichten op). */
   lightNow(o = this.opts) {
-    if (!o.light || (o.night || 0) < 0.3) return null;
-    return { key: o.light, ...LIGHTS[o.light] };
+    if (!o.light) return null;
+    if ((o.night || 0) >= 0.3) return { key: o.light, ...LIGHTS[o.light] };
+    if (o.light === 'uvlamp') return { key: 'uvlamp', uvDay: true, find: 0, dust: 0, gem: 0, glint: false };
+    return null;
   }
 
   // ---------- XP-pan: zones en goudstof ----------
@@ -678,6 +680,7 @@ export class Pan {
       this.wobY = 0;
       const wash = 0.55 * o.pan.wash * (this.large ? LARGE.washSpeed : 1);
       const zonesOn = this.zones;
+      const uvGems = this.lightNow(o)?.key === 'uvlamp';
       // het water stroomt op het scherm naar boven; in de (gedraaide) pan is dat een andere richting
       const sinR = Math.sin(this.rot); const cosR = Math.cos(this.rot);
       const strat = 0.65 * (o.pan.riffles ? 1.2 : 1) * (this.large ? LARGE.shakeSpeed : 1);
@@ -729,6 +732,8 @@ export class Pan {
       for (const fd of this.finds) {
         if (fd.taken || fd.lost || fd.inLump) continue;
         if (move(fd, true)) {
+          // onder UV zie je de mineralen oplichten, dus je laat ze minder snel wegspoelen
+          if (uvGems && FINDS[fd.type].kind === 'gem' && Math.random() < 0.75) { fd.x *= 0.8; fd.y *= 0.8; continue; }
           const [x, y] = this.toScreen(fd.x, fd.y);
           fd.lost = { x, y, t: 0 };
           this.lostThisPan++;
@@ -916,6 +921,9 @@ export class Pan {
       ctx.fillStyle = `rgba(15,25,60,${night * (L ? (L.key === 'stormlamp' ? 0.28 : 0.24) : 0.38)})`;
       ctx.fillRect(0, 0, w, h);
       if (L) this.drawLight(L, night);
+    } else {
+      const L = this.lightNow(o);
+      if (L?.uvDay) this.drawLight(L, 0.45);
     }
     if (st === 'empty') {
       ctx.fillStyle = 'rgba(255,255,255,0.6)';
@@ -943,9 +951,10 @@ export class Pan {
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, this.w, this.h);
       // met UV lichten edelstenen in de pan violet op
-      if (uv && this.stage === 'reveal') {
+      if (uv && ['pan', 'ready', 'reveal'].includes(this.stage)) {
         for (const fd of this.finds) {
-          if (fd.taken || fd.lost || FINDS[fd.type].kind !== 'gem' || fd.exposure < 0.15) continue;
+          if (fd.taken || fd.lost || fd.inLump || FINDS[fd.type].kind !== 'gem') continue;
+          if (this.stage === 'reveal' && fd.exposure < 0.15) continue;
           const [px, py] = this.toScreen(fd.x, fd.y);
           const tw = (Math.sin(this.time * 3 + fd.glint) + 1) / 2;
           const gg = ctx.createRadialGradient(px, py, 0, px, py, fd.s * 3.2 + 6);
